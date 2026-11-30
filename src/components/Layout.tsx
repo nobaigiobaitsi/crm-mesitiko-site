@@ -15,6 +15,8 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  Presentation, 
+  Stamp
 } from "lucide-react";
 import {
   canManage,
@@ -146,6 +148,30 @@ export function Layout({
           ))}
         </nav>
         <div className="nav-caption manage-caption">ΔΙΑΧΕΙΡΙΣΗ</div>
+        <div className="nav-caption manage-caption">ΕΡΓΑΛΕΙΑ LEAF</div>
+        <nav aria-label="Εργαλεία Leaf">
+          <a
+            href="https://leaf-presentation-builder.sangelopoulos-dev-leafproperties.workers.dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Presentation Builder — ανοίγει σε νέα καρτέλα"
+            onClick={() => setMobile(false)}
+          >
+            <Presentation size={19} aria-hidden="true" />
+              Presentation Builder
+          </a>
+
+          <a
+            href="https://leaf-watermark-tool.sangelopoulos-dev-leafproperties.workers.dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Watermark Studio — ανοίγει σε νέα καρτέλα"
+            onClick={() => setMobile(false)}
+          >
+            <Stamp size={19} aria-hidden="true" />
+              Watermark Studio
+          </a>
+        </nav>
         <nav aria-label="Διαχείριση">
           {management
             .filter((item) => item.id !== "history" || canManage(data.me))

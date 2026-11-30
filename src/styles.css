@@ -210,7 +210,7 @@ small {
   flex-direction: column;
   gap: 5px;
 }
-.sidebar nav button {
+.sidebar nav :is(button, a) {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -222,7 +222,7 @@ small {
   color: #738078;
   transition: 0.15s;
 }
-.sidebar nav button:hover {
+.sidebar nav :is(button, a):hover {
   background: #f4f6f1;
   color: var(--green);
 }
