@@ -22,6 +22,10 @@ export default function App() {
     () => (supabase ? createPhotoRepository(supabase) : null),
     [],
   );
+  const privatePhotos = useMemo(
+    () => (supabase ? createPhotoRepository(supabase, "private_property") : null),
+    [],
+  );
   const userId = auth.requiresPassword ? null : auth.session?.user.id || null;
   const workspace = useWorkspace(repository, userId);
   const [signOutError, setSignOutError] = useState("");
@@ -69,6 +73,7 @@ export default function App() {
       data={workspace.data}
       repository={repository!}
       photoRepository={photos!}
+      privatePhotoRepository={privatePhotos!}
       refreshing={workspace.loading}
       refreshError={workspace.error}
       onRefresh={workspace.refresh}

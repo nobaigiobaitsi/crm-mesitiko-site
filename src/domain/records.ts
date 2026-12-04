@@ -14,8 +14,10 @@ export function createEntry(kind: Kind, member: Member): Entry {
     if (field.options) data[field.key] = field.options[0];
   if (kind === "task" || kind === "appointment") data.date = today();
   if (kind === "appointment") data.time = "10:00";
-  if (kind === "property")
-    data.code = `LF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  if (kind === "property" || kind === "private_property") {
+    const prefix = kind === "private_property" ? "LF-PR" : "LF";
+    data.code = `${prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  }
   const now = new Date().toISOString();
   return {
     id: crypto.randomUUID(),
@@ -65,10 +67,10 @@ export function validateEntry(entry: Entry, records: Entry[]) {
   }
   if (!entry.assigned_to) throw new Error("Επιλέξτε υπεύθυνο.");
   if (
-    entry.kind === "property" &&
+    (entry.kind === "property" || entry.kind === "private_property") &&
     records.some(
       (record) =>
-        record.kind === "property" &&
+        record.kind === entry.kind &&
         record.id !== entry.id &&
         record.data.code?.trim().toLocaleLowerCase() ===
           entry.data.code?.trim().toLocaleLowerCase(),

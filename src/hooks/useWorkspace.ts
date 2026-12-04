@@ -36,27 +36,18 @@ export function useWorkspace(
     };
   }, [refresh]);
   function acceptSaved(entry: Entry) {
-    setData((current) =>
-      current
-        ? {
-            ...current,
-            entries: [
-              entry,
-              ...current.entries.filter((item) => item.id !== entry.id),
-            ],
-          }
-        : null,
-    );
+    const key = entry.kind === "private_property" ? "privateProperties" : "entries";
+    setData((current) => current && {
+      ...current,
+      [key]: [entry, ...current[key].filter((item) => item.id !== entry.id)],
+    });
   }
-  function acceptRemoved(id: string) {
-    setData((current) =>
-      current
-        ? {
-            ...current,
-            entries: current.entries.filter((item) => item.id !== id),
-          }
-        : null,
-    );
+  function acceptRemoved(entry: Entry) {
+    const key = entry.kind === "private_property" ? "privateProperties" : "entries";
+    setData((current) => current && {
+      ...current,
+      [key]: current[key].filter((item) => item.id !== entry.id),
+    });
   }
   return {
     data: data?.me.id === userId ? data : null,

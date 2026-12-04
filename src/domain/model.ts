@@ -1,7 +1,7 @@
 import { legacyMunicipalityId } from "../../supabase/functions/_shared/municipalities.js";
 import { recordMunicipalityId } from "./municipality.ts";
 
-export type Kind = "property" | "contact" | "request" | "appointment" | "task";
+export type Kind = "property" | "private_property" | "contact" | "request" | "appointment" | "task";
 export type Role = "owner" | "technical" | "agent";
 export type View = "dashboard" | Kind | "team" | "settings" | "history";
 export type RecordData = { title: string; [key: string]: string };
@@ -30,6 +30,7 @@ export interface AuditEntry {
 }
 export interface Workspace {
   entries: Entry[];
+  privateProperties: Entry[];
   members: Member[];
   me: Member;
   history: AuditEntry[];
@@ -45,6 +46,7 @@ export interface Photo {
 
 export const labels: Record<Kind, string> = {
   property: "Ακίνητο",
+  private_property: "Ιδιωτικό ακίνητο",
   contact: "Επαφή",
   request: "Ζήτηση",
   appointment: "Ραντεβού",
@@ -52,6 +54,7 @@ export const labels: Record<Kind, string> = {
 };
 export const createLabels: Record<Kind, string> = {
   property: "Νέο ακίνητο",
+  private_property: "Νέο ιδιωτικό ακίνητο",
   contact: "Νέα επαφή",
   request: "Νέα ζήτηση",
   appointment: "Νέο ραντεβού",

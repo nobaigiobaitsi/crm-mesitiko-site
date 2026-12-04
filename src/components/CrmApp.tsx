@@ -22,17 +22,19 @@ interface Props {
   data: Workspace;
   repository: CrmRepository;
   photoRepository: PhotoRepository;
+  privatePhotoRepository: PhotoRepository;
   refreshing: boolean;
   refreshError: string;
   onRefresh: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onSaved: (entry: Entry) => void;
-  onRemoved: (id: string) => void;
+  onRemoved: (entry: Entry) => void;
 }
 export function CrmApp({
   data,
   repository,
   photoRepository,
+  privatePhotoRepository,
   refreshing,
   refreshError,
   onRefresh,
@@ -79,7 +81,7 @@ export function CrmApp({
     setBusy(true);
     try {
       await repository.remove(entry);
-      onRemoved(entry.id);
+      onRemoved(entry);
       setSelected(null);
       setToast("Η εγγραφή διαγράφηκε.");
       void onRefresh();
@@ -124,6 +126,7 @@ export function CrmApp({
   }
   const kind = [
     "property",
+    "private_property",
     "contact",
     "request",
     "appointment",
@@ -184,7 +187,7 @@ export function CrmApp({
           entry={selected.entry}
           isNew={selected.isNew}
           data={data}
-          photoRepository={photoRepository}
+          photoRepository={selected.entry.kind === "private_property" ? privatePhotoRepository : photoRepository}
           busy={busy}
           onClose={() => {
             if (!busy) setSelected(null);

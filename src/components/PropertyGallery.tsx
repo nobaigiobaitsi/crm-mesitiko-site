@@ -7,11 +7,13 @@ import { ErrorNotice } from "./Common";
 
 export function PropertyGallery({
   propertyId,
+  isPrivate = false,
   repository,
   canWrite,
   canDelete,
 }: {
   propertyId: string;
+  isPrivate?: boolean;
   repository: PhotoRepository;
   canWrite: boolean;
   canDelete: boolean;
@@ -289,9 +291,8 @@ export function PropertyGallery({
       )}
       <p className="field-hint">
         JPEG, PNG, WebP · Αυτόματη συμπίεση · Οι φωτογραφίες είναι διαθέσιμες
-        στους εξουσιοδοτημένους συνεργάτες. Με «Δημοσίευση» εμφανίζονται όλες
-        στο site, με την πρώτη ως εξώφυλλο. Οι αλλαγές φωτογραφιών χρειάζονται
-        νέα δημοσίευση.
+        στους εξουσιοδοτημένους συνεργάτες.
+        {!isPrivate && " Με «Δημοσίευση» εμφανίζονται όλες στο site, με την πρώτη ως εξώφυλλο. Οι αλλαγές φωτογραφιών χρειάζονται νέα δημοσίευση."}
       </p>
     </section>
   );

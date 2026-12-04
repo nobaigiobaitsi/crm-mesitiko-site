@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { publicDraft, savePublicDraft } from "../domain/website";
-import { fields, propertySections } from "../domain/fields";
+import { fields, privatePropertySections, propertySections } from "../domain/fields";
 import {
   canEdit,
   canManage,
@@ -54,6 +54,9 @@ export function RecordDrawer({
   onSave: (entry: Entry, exists: boolean) => Promise<void>;
   onRemove: (entry: Entry) => Promise<void>;
 }) {
+  const isPrivate = entry.kind === "private_property";
+  const isProperty = entry.kind === "property" || isPrivate;
+  const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState(isNew),
     [draft, setDraft] = useState(
@@ -81,11 +84,11 @@ export function RecordDrawer({
           ...(entry.kind === "contact" && draft.website !== undefined
             ? { website: draft.website.trim() }
             : {}),
-          ...(entry.kind === "property" ? { code: draft.code.trim() } : {}),
+          ...(isProperty ? { code: draft.code.trim() } : {}),
         },
         assigned_to: assigned,
       };
-      validateEntry(updated, data.entries);
+      validateEntry(updated, isPrivate ? data.privateProperties : data.entries);
       await onSave(updated, !isNew);
     } catch (error) {
       setError((error as Error).message);
@@ -95,6 +98,7 @@ export function RecordDrawer({
     setError("");
     try {
       if (
+        (entry.kind === "contact" && data.privateProperties.some((item) => item.data.contact === entry.id)) ||
         data.entries.some(
           (item) =>
             item.id !== entry.id &&
@@ -105,7 +109,7 @@ export function RecordDrawer({
           "Η εγγραφή χρησιμοποιείται αλλού. Αφαιρέστε πρώτα τις συνδέσεις.",
         );
       if (
-        entry.kind === "property" &&
+        isProperty &&
         (await photoRepository.list(entry.id)).length
       )
         throw new Error("Διαγράψτε πρώτα τις φωτογραφίες του ακινήτου.");
@@ -118,16 +122,15 @@ export function RecordDrawer({
   const linked = data.entries.filter(
     (item) => item.data.contact === entry.id || item.data.property === entry.id,
   );
-  const isProperty = entry.kind === "property";
-  const details = isProperty && !editing ? publicDraft(entry.data) : entry.data;
+  const details = entry.kind === "property" && !editing ? publicDraft(entry.data) : entry.data;
   const websiteHref = entry.kind === "contact" ? contactWebsiteHref(entry.data.website) : null;
-  const sections = isProperty
+  const sections = isPrivate ? privatePropertySections : isProperty
     ? propertySections
     : [{ id: "management", title: "", fields: fields[entry.kind] }];
   return (
     <dialog
       ref={dialog}
-      className={`drawer-modal${entry.kind === "property" ? " property-workspace" : ""}`}
+      className={`drawer-modal${isProperty ? " property-workspace" : ""}`}
       aria-labelledby="drawer-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -139,7 +142,7 @@ export function RecordDrawer({
     >
       <section className="drawer">
         <div className="drawer-top">
-          {entry.kind === "property" && (
+          {isProperty && (
             <button className="secondary" onClick={onClose} disabled={busy}>
               <ArrowLeft size={16} /> Επιστροφή
             </button>
@@ -158,7 +161,7 @@ export function RecordDrawer({
               <option value="" disabled>
                 Μετάβαση σε ενότητα…
               </option>
-              {propertySections.map((section) => (
+              {sections.map((section) => (
                 <option key={section.id} value={`property-${section.id}`}>
                   {section.title}
                 </option>
@@ -171,7 +174,7 @@ export function RecordDrawer({
                 : labels[entry.kind].toLocaleUpperCase("el-GR")}
             </span>
           )}
-          {entry.kind === "property" &&
+          {isProperty &&
             writable &&
             (editing ? (
               <button
@@ -225,7 +228,7 @@ export function RecordDrawer({
                       className={
                         (
                           isProperty
-                            ? field.key === "photo"
+                            ? field.key === "photo" || (isPrivate && field.type === "textarea")
                             : field.key === "title" || field.type === "textarea"
                         )
                           ? "wide"
@@ -450,7 +453,7 @@ export function RecordDrawer({
                           {entry.data.phone}
                         </a>
                       ) : field.key === "price" || field.key === "budget" ? (
-                        money(entry.data[field.key])
+                        entry.data[field.key] ? money(entry.data[field.key]) : "—"
                       ) : (
                         details[field.key] || "—"
                       )}
@@ -469,8 +472,22 @@ export function RecordDrawer({
               </h3>
               <p>{entry.data.notes || "Δεν υπάρχουν σημειώσεις."}</p>
             </div>
-            {entry.kind === "property" && (
+            {isPrivate && entry.data.proposal && (
+              <div className="drawer-actions">
+                <button type="button" className="secondary" onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(entry.data.proposal);
+                    setCopied(true);
+                  } catch {
+                    setError("Επιλέξτε το κείμενο της πρότασης και αντιγράψτε το χειροκίνητα.");
+                  }
+                }}>Αντιγραφή κειμένου πρότασης</button>
+                {copied && <span role="status">Το κείμενο αντιγράφηκε.</span>}
+              </div>
+            )}
+            {isProperty && (
               <PropertyGallery
+                isPrivate={isPrivate}
                 propertyId={entry.id}
                 repository={photoRepository}
                 canWrite={writable}

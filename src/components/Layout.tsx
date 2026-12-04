@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Leaf,
   LogOut,
+  LockKeyhole,
   Menu,
   Plus,
   RefreshCw,
@@ -32,6 +33,7 @@ import { Brand } from "./Common";
 const navigation = [
   { id: "dashboard", label: "Επισκόπηση", icon: LayoutDashboard },
   { id: "property", label: "Ακίνητα", icon: Building2 },
+  { id: "private_property", label: "Ιδιωτικά ακίνητα", icon: LockKeyhole },
   { id: "contact", label: "Επαφές", icon: Users },
   { id: "request", label: "Ζητήσεις", icon: Search },
   { id: "appointment", label: "Ραντεβού", icon: CalendarDays },
@@ -50,6 +52,10 @@ const headings: Record<View, [string, string]> = {
   property: [
     "Το χαρτοφυλάκιό σας.",
     "Από την πρώτη ανάθεση μέχρι το κλείσιμο της συμφωνίας.",
+  ],
+  private_property: [
+    "Ιδιωτικά ακίνητα",
+    "Για ιδιωτικές παρουσιάσεις και προσωπικές προτάσεις σε επιλεγμένους πελάτες.",
   ],
   contact: [
     "Οι άνθρωποί σας.",

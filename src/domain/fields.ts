@@ -7,11 +7,28 @@ export type Field = {
   required?: boolean;
   help?: string;
 };
-export const propertySections: {
+type FormSection = {
   id: string;
   title: string;
   fields: Field[];
-}[] = [
+};
+
+const propertyStatuses = [
+  "Διαθέσιμο",
+  "Υπό διαπραγμάτευση",
+  "Πουλήθηκε",
+  "Ενοικιάστηκε",
+  "Ανενεργό",
+];
+const propertyTypes = [
+  "Διαμέρισμα",
+  "Μονοκατοικία",
+  "Μεζονέτα",
+  "Οικόπεδο",
+  "Επαγγελματικός χώρος",
+];
+
+export const propertySections: FormSection[] = [
   {
     id: "titles",
     title: "Τίτλοι & κωδικός",
@@ -35,13 +52,7 @@ export const propertySections: {
       {
         key: "status",
         label: "Εμπορική κατάσταση",
-        options: [
-          "Διαθέσιμο",
-          "Υπό διαπραγμάτευση",
-          "Πουλήθηκε",
-          "Ενοικιάστηκε",
-          "Ανενεργό",
-        ],
+        options: propertyStatuses,
       },
       {
         key: "publication",
@@ -57,13 +68,7 @@ export const propertySections: {
       {
         key: "type",
         label: "Τύπος ακινήτου",
-        options: [
-          "Διαμέρισμα",
-          "Μονοκατοικία",
-          "Μεζονέτα",
-          "Οικόπεδο",
-          "Επαγγελματικός χώρος",
-        ],
+        options: propertyTypes,
       },
       { key: "sqm", label: "Εμβαδόν (τ.μ.)", type: "number", required: true },
       { key: "beds", label: "Υπνοδωμάτια", type: "number" },
@@ -142,7 +147,41 @@ export const propertySections: {
   },
 ];
 
+export const privatePropertySections: FormSection[] = [
+  {
+    id: "identity", title: "Στοιχεία ιδιωτικού ακινήτου",
+    fields: [
+      { key: "title", label: "Εσωτερικός τίτλος", required: true },
+      { key: "code", label: "Εσωτερικός κωδικός", required: true },
+      { key: "type", label: "Τύπος ακινήτου", options: propertyTypes },
+      { key: "transaction", label: "Συναλλαγή", options: ["Πώληση", "Ενοικίαση"] },
+      { key: "status", label: "Κατάσταση", options: propertyStatuses },
+      { key: "contact", label: "Επαφή προέλευσης", type: "contact",
+        help: "Ιδιοκτήτης, μεσιτικό γραφείο ή κατασκευαστική." },
+    ],
+  },
+  {
+    id: "facts", title: "Τοποθεσία και χαρακτηριστικά",
+    fields: [
+      { key: "area", label: "Περιοχή", required: true },
+      { key: "address", label: "Ακριβής διεύθυνση (εσωτερική)" },
+      { key: "price", label: "Τιμή (€)", type: "number" },
+      { key: "sqm", label: "Εμβαδόν (τ.μ.)", type: "number" },
+      { key: "beds", label: "Υπνοδωμάτια", type: "number" },
+      { key: "floor", label: "Όροφος" },
+    ],
+  },
+  {
+    id: "management", title: "Προσωπική πρόταση και διαχείριση",
+    fields: [
+      { key: "proposal", label: "Κείμενο για προσωπική πρόταση", type: "textarea",
+        help: "Γράψε εδώ το κείμενο που θέλεις να μπορείς να αντιγράψεις για έναν πελάτη." },
+    ],
+  },
+];
+
 export const fields: Record<Kind, Field[]> = {
+  private_property: privatePropertySections.flatMap((section) => section.fields),
   property: propertySections.flatMap((section) => section.fields),
   contact: [
     { key: "title", label: "Ονοματεπώνυμο ή επωνυμία", required: true },

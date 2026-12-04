@@ -59,16 +59,15 @@ export function PropertyTable({
                     <small>
                       {entry.data.code}
                       <b>·</b>
-                      {recordMunicipalityName(entry.data) || entry.data.area}
-                      <b>·</b>
-                      {entry.data.sqm} τ.μ.
+                      {entry.kind === "private_property" ? entry.data.area : recordMunicipalityName(entry.data) || entry.data.area}
+                      {entry.data.sqm && <><b>·</b>{entry.data.sqm} τ.μ.</>}
                     </small>
                   </span>
                 </button>
               </td>
               <td>
                 <span className="mobile-field-label" aria-hidden="true">Τιμή</span>
-                <strong className="price">{money(entry.data.price)}</strong>
+                <strong className="price">{entry.data.price ? money(entry.data.price) : "—"}</strong>
                 <small>{entry.data.transaction}</small>
               </td>
               <td>

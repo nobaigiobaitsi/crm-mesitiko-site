@@ -6,11 +6,11 @@ const conflictMessage =
   "Η εγγραφή άλλαξε από συνεργάτη ή δεν είναι διαθέσιμη. Κλείστε την, πατήστε Ανανέωση και ανοίξτε την ξανά.";
 
 export function createCrmRepository(client: SupabaseClient) {
-  async function records(): Promise<Entry[]> {
+  async function records(table: "crm_records" | "crm_private_properties"): Promise<Entry[]> {
     const entries: Entry[] = [];
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await client
-        .from("crm_records")
+        .from(table)
         .select("*")
         .order("created_at", { ascending: false })
         .order("id")
@@ -35,8 +35,9 @@ export function createCrmRepository(client: SupabaseClient) {
   }
   return {
     async load(userId: string): Promise<Workspace> {
-      const [entries, team, audit] = await Promise.all([
-        records(),
+      const [entries, privateProperties, team, audit] = await Promise.all([
+        records("crm_records"),
+        records("crm_private_properties"),
         members(),
         client
           .from("crm_audit")
@@ -53,6 +54,7 @@ export function createCrmRepository(client: SupabaseClient) {
         );
       return {
         entries,
+        privateProperties,
         members: team,
         me,
         history: audit.data as AuditEntry[],
@@ -64,21 +66,23 @@ export function createCrmRepository(client: SupabaseClient) {
         data: entry.data,
         assigned_to: entry.assigned_to,
       };
+      const table = entry.kind === "private_property" ? "crm_private_properties" : "crm_records";
       const query = exists
         ? client
-            .from("crm_records")
+            .from(table)
             .update(payload)
             .eq("id", entry.id)
             .eq("updated_at", entry.updated_at)
-        : client.from("crm_records").insert({ id: entry.id, ...payload });
+        : client.from(table).insert({ id: entry.id, ...payload });
       const { data, error } = await query.select().maybeSingle();
       if (error) throw error;
       if (!data) throw new Error(conflictMessage);
       return data as Entry;
     },
     async remove(entry: Entry) {
+      const table = entry.kind === "private_property" ? "crm_private_properties" : "crm_records";
       const { data, error } = await client
-        .from("crm_records")
+        .from(table)
         .delete()
         .eq("id", entry.id)
         .eq("updated_at", entry.updated_at)

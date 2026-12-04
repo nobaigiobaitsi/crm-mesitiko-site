@@ -1,13 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Photo } from "../domain/model";
 
-const BUCKET = "property-photos";
-export function createPhotoRepository(client: SupabaseClient) {
-  const storage = client.storage.from(BUCKET);
+export function createPhotoRepository(client: SupabaseClient, kind: "property" | "private_property" = "property") {
+  const isPrivate = kind === "private_property";
+  const storage = client.storage.from(isPrivate ? "private-property-photos" : "property-photos");
+  const table = isPrivate ? "crm_private_photos" : "crm_photos";
+  const reorder = isPrivate ? "leaf_reorder_private_photos" : "leaf_reorder_photos";
   return {
     async list(propertyId: string): Promise<Photo[]> {
       const { data, error } = await client
-        .from("crm_photos")
+        .from(table)
         .select("*")
         .eq("property_id", propertyId)
         .order("sort_order")
@@ -34,7 +36,7 @@ export function createPhotoRepository(client: SupabaseClient) {
         upsert: false,
       });
       if (upload.error) throw upload.error;
-      const metadata = await client.from("crm_photos").insert({
+      const metadata = await client.from(table).insert({
         id,
         property_id: propertyId,
         path,
@@ -46,7 +48,7 @@ export function createPhotoRepository(client: SupabaseClient) {
       }
     },
     async reorder(propertyId: string, photoIds: string[]) {
-      const { error } = await client.rpc("leaf_reorder_photos", {
+      const { error } = await client.rpc(reorder, {
         property_id: propertyId,
         photo_ids: photoIds,
       });
@@ -56,7 +58,7 @@ export function createPhotoRepository(client: SupabaseClient) {
       const file = await storage.remove([photo.path]);
       if (file.error) throw file.error;
       const metadata = await client
-        .from("crm_photos")
+        .from(table)
         .delete()
         .eq("id", photo.id)
         .select("id");

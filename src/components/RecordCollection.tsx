@@ -49,7 +49,9 @@ export function RecordCollection({
       (field) => field.key === (kind === "contact" ? "type" : "status"),
     )?.options || [];
   const properties = data.entries.filter((entry) => entry.kind === "property");
-  const entries = data.entries
+  const isPrivate = kind === "private_property";
+  const propertyList = kind === "property" || isPrivate;
+  const entries = (isPrivate ? data.privateProperties : data.entries)
     .filter((entry) => entry.kind === kind)
     .filter(
       (entry) =>
@@ -78,7 +80,7 @@ export function RecordCollection({
           <input
             aria-label="Αναζήτηση εγγραφών"
             placeholder={
-              kind === "property"
+              propertyList
                 ? "Τίτλος, κωδικός ή περιοχή…"
                 : "Αναζήτηση…"
             }
@@ -134,9 +136,10 @@ export function RecordCollection({
         </label>
         <span className="result-count">{entries.length} εγγραφές</span>
       </div>
-      {kind === "property" ? (
+      {propertyList ? (
         <section className="panel">
           <PropertyTable
+            compact={isPrivate}
             entries={entries}
             members={data.members}
             onOpen={onOpen}
