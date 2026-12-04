@@ -26,6 +26,20 @@ export function createEntry(kind: Kind, member: Member): Entry {
     updated_at: now,
   };
 }
+export function contactWebsiteHref(input = ""): string | null {
+  const value = input.trim();
+  if (!value || /[\s\\]/.test(value) || /^[/?#]/.test(value)) return null;
+  const hasProtocol = /^https?:\/\//i.test(value);
+  try {
+    const url = new URL(hasProtocol ? value : `https://${value}`);
+    if (url.username || url.password || (!hasProtocol && !url.hostname.includes(".")))
+      return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export function validateEntry(entry: Entry, records: Entry[]) {
   for (const field of fields[entry.kind]) {
     const value = field.type === "municipality"
@@ -33,6 +47,8 @@ export function validateEntry(entry: Entry, records: Entry[]) {
       : entry.data[field.key]?.trim() || "";
     if (field.required && !value)
       throw new Error(`Συμπληρώστε: ${field.label}.`);
+    if (field.key === "website" && value && !contactWebsiteHref(value))
+      throw new Error("Συμπληρώστε έγκυρη ιστοσελίδα, π.χ. example.gr.");
     if (
       value &&
       field.type === "number" &&

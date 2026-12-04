@@ -105,11 +105,11 @@ export function RecordCollection({
         <label className="filter">
           <SlidersHorizontal size={16} />
           <select
-            aria-label="Φίλτρο κατάστασης"
+            aria-label={kind === "contact" ? "Φίλτρο ιδιότητας" : "Φίλτρο κατάστασης"}
             value={status}
             onChange={(event) => setStatus(event.target.value)}
           >
-            <option value="">Όλες οι καταστάσεις</option>
+            <option value="">{kind === "contact" ? "Όλες οι ιδιότητες" : "Όλες οι καταστάσεις"}</option>
             {filters.map((filter) => (
               <option key={filter}>{filter}</option>
             ))}

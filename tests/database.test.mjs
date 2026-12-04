@@ -39,7 +39,7 @@ test("migrations enforce roles, assignment, validation, audit and private photos
         "utf8",
       ),
     );
-    for (const migration of ["003_website_publication.sql", "004_photo_order.sql"]) {
+    for (const migration of ["003_website_publication.sql", "004_photo_order.sql", "005_contact_details.sql"]) {
       await db.exec(await readFile(new URL("../supabase/" + migration, import.meta.url), "utf8"));
     }
     for (const [id, role] of [
@@ -78,7 +78,7 @@ test("migrations enforce roles, assignment, validation, audit and private photos
       "insert into public.crm_records(id,kind,data,assigned_to) values ($1,'contact',$2,$3)",
       [
         contact,
-        JSON.stringify({ title: "Test contact", type: "Αγοραστής" }),
+        JSON.stringify({ title: "Test contact", type: "Κατασκευαστική" }),
         owner,
       ],
     );
@@ -89,6 +89,20 @@ test("migrations enforce roles, assignment, validation, audit and private photos
     assert.equal(
       (await db.query("select * from public.crm_audit")).rows.length,
       2,
+    );
+    for (const type of ["Ιδιοκτήτης", "Αγοραστής", "Ενοικιαστής", "Συνεργάτης", "Κατασκευαστική"]) {
+      const { rows } = await db.query(
+        "update public.crm_records set data=data || $2::jsonb where id=$1 returning data",
+        [contact, JSON.stringify({ type, website: "example.gr" })],
+      );
+      assert.equal(rows[0].data.website, "example.gr");
+      assert.equal(rows[0].data.type, type);
+    }
+    await assert.rejects(
+      db.query("update public.crm_records set data=data || $2::jsonb where id=$1", [
+        contact, JSON.stringify({ type: "Unknown" }),
+      ]),
+      /ιδιότητα/,
     );
     await as(tech);
     assert.equal(

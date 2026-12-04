@@ -145,14 +145,15 @@ export const propertySections: {
 export const fields: Record<Kind, Field[]> = {
   property: propertySections.flatMap((section) => section.fields),
   contact: [
-    { key: "title", label: "Ονοματεπώνυμο", required: true },
+    { key: "title", label: "Ονοματεπώνυμο ή επωνυμία", required: true },
     {
       key: "type",
       label: "Ιδιότητα",
-      options: ["Ιδιοκτήτης", "Αγοραστής", "Ενοικιαστής", "Συνεργάτης"],
+      options: ["Ιδιοκτήτης", "Αγοραστής", "Ενοικιαστής", "Συνεργάτης", "Κατασκευαστική"],
     },
     { key: "phone", label: "Τηλέφωνο", type: "tel" },
     { key: "email", label: "Email", type: "email" },
+    { key: "website", label: "Ιστοσελίδα", help: "Προαιρετικά, π.χ. example.gr" },
   ],
   request: [
     { key: "title", label: "Τίτλος ζήτησης", required: true },

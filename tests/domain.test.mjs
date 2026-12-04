@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canEdit, canManage, matches } from "../src/domain/model.ts";
-import { createEntry, validateEntry } from "../src/domain/records.ts";
+import { contactWebsiteHref, createEntry, validateEntry } from "../src/domain/records.ts";
 import { validateConfiguration } from "../src/lib/config.ts";
 import { readAuthCallback } from "../src/lib/auth-callback.ts";
 
@@ -101,6 +101,28 @@ test("validation rejects blank, negative, unsafe and duplicate property values",
   assert.throws(() =>
     validateEntry(property({ code: " lf-1 " }), [property()]),
   );
+});
+
+test("contact websites are optional and link only to web addresses", () => {
+  const entry = createEntry("contact", owner);
+  entry.data.title = "Test contact";
+  assert.doesNotThrow(() => validateEntry(entry, []));
+  for (const [website, href] of [
+    ["", null],
+    [" example.gr ", "https://example.gr/"],
+    ["www.example.gr/projects", "https://www.example.gr/projects"],
+    ["http://example.gr", "http://example.gr/"],
+    ["https://example.gr/?q=a#b", "https://example.gr/?q=a#b"],
+  ]) {
+    entry.data.website = website;
+    assert.doesNotThrow(() => validateEntry(entry, []));
+    assert.equal(contactWebsiteHref(website), href);
+  }
+  for (const website of ["bad address", "/relative/path", "javascript:alert(1)", "ftp://example.gr"]) {
+    entry.data.website = website;
+    assert.throws(() => validateEntry(entry, []), /ιστοσελίδα/);
+    assert.equal(contactWebsiteHref(website), null);
+  }
 });
 
 test("frontend configuration allows only public keys and a project origin", () => {

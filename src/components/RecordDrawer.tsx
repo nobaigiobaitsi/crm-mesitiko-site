@@ -24,7 +24,7 @@ import {
   type Entry,
   type Workspace,
 } from "../domain/model";
-import { validateEntry } from "../domain/records";
+import { contactWebsiteHref, validateEntry } from "../domain/records";
 import type { PhotoRepository } from "../services/photos";
 import { Badge, ErrorNotice } from "./Common";
 import { SitePublication } from "./SitePublication";
@@ -78,6 +78,9 @@ export function RecordDrawer({
         data: {
           ...(entry.kind === "property" ? savePublicDraft(draft) : draft),
           title: draft.title.trim(),
+          ...(entry.kind === "contact" && draft.website !== undefined
+            ? { website: draft.website.trim() }
+            : {}),
           ...(entry.kind === "property" ? { code: draft.code.trim() } : {}),
         },
         assigned_to: assigned,
@@ -117,6 +120,7 @@ export function RecordDrawer({
   );
   const isProperty = entry.kind === "property";
   const details = isProperty && !editing ? publicDraft(entry.data) : entry.data;
+  const websiteHref = entry.kind === "contact" ? contactWebsiteHref(entry.data.website) : null;
   const sections = isProperty
     ? propertySections
     : [{ id: "management", title: "", fields: fields[entry.kind] }];
@@ -317,6 +321,7 @@ export function RecordDrawer({
                       ) : (
                         <input
                           type={field.type || "text"}
+                          inputMode={field.key === "website" ? "url" : undefined}
                           min={field.type === "number" ? "0" : undefined}
                           step={field.type === "number" ? "0.01" : undefined}
                           maxLength={500}
@@ -432,6 +437,10 @@ export function RecordDrawer({
                         </button>
                       ) : field.type === "municipality" ? (
                         recordMunicipalityName(entry.data) || "Εκκρεμεί επιλογή δήμου"
+                      ) : field.key === "website" && websiteHref ? (
+                        <a href={websiteHref} target="_blank" rel="noopener noreferrer">
+                          {entry.data.website}
+                        </a>
                       ) : field.key === "email" && entry.data.email ? (
                         <a href={`mailto:${entry.data.email}`}>
                           {entry.data.email}
