@@ -239,6 +239,54 @@ test("migrations enforce roles, assignment, validation, audit and private photos
         .rows.length,
       1,
     );
+    // Apply the new migration to a populated CRM, as the office will do on upgrade.
+    await db.exec("reset role");
+    await db.exec(await readFile(new URL("../supabase/006_private_properties.sql", import.meta.url), "utf8"));
+    await as(owner);
+    assert.equal((await db.query("select id from public.crm_records where id=$1", [contact])).rows.length, 1);
+    const privateId = "30000000-0000-4000-8000-000000000001";
+    const privatePhoto = "40000000-0000-4000-8000-000000000001";
+    const privatePath = `${privateId}/${privatePhoto}.jpg`;
+    const privateData = {
+      title: "Private example", code: "LF-PR-1", area: "Γλυφάδα", type: "Διαμέρισμα",
+      status: "Διαθέσιμο", transaction: "Πώληση", contact, notes: "Confidential",
+    };
+    await db.query("insert into public.crm_private_properties(id,data,assigned_to) values ($1,$2,$3)", [privateId, privateData, owner]);
+    await assert.rejects(db.query("delete from public.crm_records where id=$1", [contact]), /foreign key/);
+    await assert.rejects(db.query("update public.crm_private_properties set data=data || $2::jsonb where id=$1",
+      [privateId, { publication: "Εγκεκριμένο" }]), /πεδία/);
+    assert.deepEqual((await db.query("select id from public.crm_records where id=$1", [privateId])).rows, []);
+    assert.deepEqual((await db.query("select id from public.crm_audit where record_id=$1", [privateId])).rows, []);
+    await db.query("insert into storage.objects(bucket_id,name) values('private-property-photos',$1)", [privatePath]);
+    await db.query("insert into public.crm_private_photos(id,property_id,path) values($1,$2,$3)", [privatePhoto,privateId,privatePath]);
+    assert.equal((await db.query("select count(*)::int as n from public.crm_private_photos")).rows[0].n,1);
+    await db.query("select public.leaf_reorder_private_photos($1,$2)", [privateId,[privatePhoto]]);
+    await assert.rejects(db.query("select public.leaf_reorder_private_photos($1,$2)", [privateId,[]]), /άλλαξαν/);
+    await db.exec("reset role");
+    assert.equal((await db.query("select public from storage.buckets where id='private-property-photos'")).rows[0].public,false);
+    await db.exec("set role service_role");
+    await assert.rejects(db.query("select public.leaf_website_commit($1,$2)", [privateId,{id:"private"}]), /εγκεκριμένο/);
+    assert.deepEqual((await db.query("select public.leaf_website_export() as snapshot")).rows[0].snapshot.listings,[]);
+    await as(tech);
+    assert.equal((await db.query("select id from public.crm_private_properties")).rows.length,1);
+    await as(agent);
+    assert.deepEqual((await db.query("select id from public.crm_private_properties")).rows,[]);
+    assert.deepEqual((await db.query("select id from public.crm_private_photos")).rows,[]);
+    assert.deepEqual((await db.query("select name from storage.objects where bucket_id='private-property-photos'")).rows,[]);
+    await assert.rejects(db.query("select public.leaf_reorder_private_photos($1,$2)", [privateId,[privatePhoto]]), /επιτρέπεται/);
+    await as(owner);
+    await db.query("update public.crm_private_properties set assigned_to=$1 where id=$2", [agent,privateId]);
+    await as(agent);
+    assert.equal((await db.query("select path from public.crm_private_photos")).rows[0].path, privatePath);
+    assert.equal((await db.query("select name from storage.objects where bucket_id='private-property-photos'")).rows[0].name, privatePath);
+    await db.query("update public.crm_private_properties set data=data || $2::jsonb where id=$1", [privateId,{price:"125000"}]);
+    assert.deepEqual((await db.query("delete from public.crm_private_properties returning id")).rows,[]);
+    await as("", "anon");
+    await assert.rejects(db.query("select id from public.crm_private_properties"));
+    await assert.rejects(db.query("select path from public.crm_private_photos"));
+    await as(owner);
+    await db.exec("delete from storage.objects where bucket_id='private-property-photos'; delete from public.crm_private_photos;");
+    assert.equal((await db.query("delete from public.crm_private_properties returning id")).rows[0].id, privateId);
     await db.exec("reset role");
     await db.query("update public.crm_members set active=false where id=$1", [
       agent,

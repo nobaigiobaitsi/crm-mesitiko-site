@@ -29,6 +29,8 @@ test("repository loads all pages and resolves membership from the authenticated 
           id: String(offset + i),
         })),
       );
+    if (u.pathname.endsWith("crm_private_properties"))
+      return reply([{ id: "private-only", kind: "private_property" }]);
     if (u.pathname.endsWith("crm_members"))
       return reply([
         { id: "me", name: "Tech lead", role: "technical", active: true },
@@ -38,6 +40,8 @@ test("repository loads all pages and resolves membership from the authenticated 
   const repository = createCrmRepository(api),
     data = await repository.load("me");
   assert.equal(data.entries.length, 501);
+  assert.deepEqual(data.privateProperties.map((entry) => entry.id), ["private-only"]);
+  assert.ok(data.entries.every((entry) => entry.id !== "private-only"));
   assert.equal(data.me.role, "technical");
   await assert.rejects(repository.load("other-user"), AccessDeniedError);
 });
