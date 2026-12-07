@@ -101,3 +101,19 @@ test("photo URLs are signed through private storage rather than permanent public
   assert.match(photos[0].url, /\/storage\/v1\/object\/sign\//);
   assert.equal(photos[0].url.includes("/object/public/"), false);
 });
+
+test("agents see read-only listings alongside their own entries without duplicates", async () => {
+  const api = client(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/crm_members"))
+      return reply([{ id: "me", role: "agent", active: true }]);
+    if (path.endsWith("/crm_records"))
+      return reply([{ id: "mine", created_at: "2026-01-01", assigned_to: "me" }]);
+    if (path.endsWith("/rpc/crm_other_listings"))
+      return reply([{ id: "other", created_at: "2026-02-01" }, { id: "mine" }]);
+    return reply([]);
+  });
+  const workspace = await createCrmRepository(api).load("me");
+  assert.deepEqual(workspace.entries.map((entry) => entry.id), ["other", "mine"]);
+  assert.equal(workspace.entries[1].assigned_to, "me");
+});

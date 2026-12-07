@@ -13,6 +13,7 @@ import {
 import { publicDraft, savePublicDraft } from "../domain/website";
 import { fields, privatePropertySections, propertySections } from "../domain/fields";
 import {
+  canApproveListings,
   canEdit,
   canManage,
   createLabels,
@@ -42,6 +43,7 @@ export function RecordDrawer({
   onClose,
   onOpen,
   onSave,
+  onPhotosChanged,
   onRemove,
 }: {
   entry: Entry;
@@ -51,9 +53,16 @@ export function RecordDrawer({
   busy: boolean;
   onClose: () => void;
   onOpen: (entry: Entry) => void;
+  onPhotosChanged: (entry: Entry) => Promise<void>;
   onSave: (entry: Entry, exists: boolean) => Promise<void>;
   onRemove: (entry: Entry) => Promise<void>;
 }) {
+  const [galleryBusy, setGalleryBusy] = useState(false);
+  const reviewer = canApproveListings(data.me);
+  const needsReview = entry.kind === "property" && !reviewer;
+  const readOnlyListing = entry.kind === "property" && !canEdit(data.me, entry);
+  const saveLabel = needsReview ? "Προς έγκριση" : "Αποθήκευση";
+  const canSaveDraft = needsReview && (isNew || entry.data.publication === "Πρόχειρο");
   const isPrivate = entry.kind === "private_property";
   const isProperty = entry.kind === "property" || isPrivate;
   const [copied, setCopied] = useState(false);
@@ -72,15 +81,23 @@ export function RecordDrawer({
     element.showModal();
     return () => element.close();
   }, []);
-  async function submit(event: React.FormEvent) {
+  useEffect(() => {
+    if (editing) return;
+    setDraft(entry.kind === "property" ? publicDraft(entry.data) : entry.data);
+    setAssigned(entry.assigned_to || "");
+  }, [entry, editing]);
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     try {
+      const submitter = (event.nativeEvent as SubmitEvent).submitter;
+      const asDraft = canSaveDraft && submitter?.getAttribute("value") === "draft";
       const updated = {
         ...entry,
         data: {
           ...(entry.kind === "property" ? savePublicDraft(draft) : draft),
           title: draft.title.trim(),
+          ...(needsReview ? { publication: asDraft ? "Πρόχειρο" : "Προς έγκριση" } : {}),
           ...(entry.kind === "contact" && draft.website !== undefined
             ? { website: draft.website.trim() }
             : {}),
@@ -90,6 +107,16 @@ export function RecordDrawer({
       };
       validateEntry(updated, isPrivate ? data.privateProperties : data.entries);
       await onSave(updated, !isNew);
+    } catch (error) {
+      setError((error as Error).message);
+    }
+  }
+  async function changePublication(publication: "Προς έγκριση" | "Εγκεκριμένο") {
+    if (entry.kind !== "property" || !writable) return;
+    if (publication === "Εγκεκριμένο" && !reviewer) return;
+    setError("");
+    try {
+      await onSave({ ...entry, data: { ...entry.data, publication } }, true);
     } catch (error) {
       setError((error as Error).message);
     }
@@ -184,7 +211,7 @@ export function RecordDrawer({
                 form="record-editor"
                 disabled={busy}
               >
-                <Check size={16} /> {busy ? "Αποθήκευση…" : "Αποθήκευση"}
+                <Check size={16} /> {busy ? "Αποθήκευση…" : saveLabel}
               </button>
             ) : (
               <button
@@ -192,7 +219,7 @@ export function RecordDrawer({
                 key="edit-property"
                 type="button"
                 onClick={() => setEditing(true)}
-                disabled={busy}
+                disabled={busy || galleryBusy}
               >
                 <NotebookPen size={16} /> Επεξεργασία
               </button>
@@ -212,6 +239,12 @@ export function RecordDrawer({
         <ErrorNotice message={error} />
         {editing ? (
           <form id="record-editor" onSubmit={submit}>
+            {needsReview && (
+              <p className="field-hint">
+                Με «Προς έγκριση» αποθηκεύετε τις αλλαγές για έλεγχο.
+                Η δημοσίευση στο site γίνεται ξεχωριστά από τον υπεύθυνο έγκρισης.
+              </p>
+            )}
             {sections.map((section) => (
               <fieldset
                 key={section.id}
@@ -222,7 +255,9 @@ export function RecordDrawer({
               >
                 {section.title && <legend>{section.title}</legend>}
                 <div className="form-grid">
-                  {section.fields.map((field) => (
+                  {section.fields
+                    .filter((field) => !needsReview || field.key !== "publication")
+                    .map((field) => (
                     <label
                       key={field.key}
                       className={
@@ -261,28 +296,9 @@ export function RecordDrawer({
                             })
                           }
                         >
-                          {field.options
-                            .filter(
-                              (option) =>
-                                !(
-                                  data.me.role === "agent" &&
-                                  field.key === "publication" &&
-                                  option === "Εγκεκριμένο" &&
-                                  entry.data.publication !== "Εγκεκριμένο"
-                                ),
-                            )
-                            .map((option) => (
-                              <option
-                                key={option}
-                                disabled={
-                                  data.me.role === "agent" &&
-                                  field.key === "publication" &&
-                                  option === "Εγκεκριμένο"
-                                }
-                              >
-                                {option}
-                              </option>
-                            ))}
+                          {field.options.map((option) => (
+                            <option key={option}>{option}</option>
+                          ))}
                         </select>
                       ) : field.type === "contact" ||
                         field.type === "property" ? (
@@ -297,6 +313,9 @@ export function RecordDrawer({
                           }
                         >
                           <option value="">Επιλέξτε…</option>
+                          {draft[field.key] && !data.entries.some((item) => item.id === draft[field.key]) && (
+                            <option value={draft[field.key]}>Υφιστάμενη σύνδεση</option>
+                          )}
                           {data.entries
                             .filter((item) => item.kind === field.type)
                             .map((item) => (
@@ -386,9 +405,14 @@ export function RecordDrawer({
               >
                 Ακύρωση
               </button>
+              {canSaveDraft && (
+                <button className="secondary" disabled={busy} type="submit" value="draft">
+                  Αποθήκευση προχείρου
+                </button>
+              )}
               <button className="primary" disabled={busy} type="submit">
                 <Check size={16} />
-                {busy ? "Αποθήκευση…" : "Αποθήκευση"}
+                {busy ? "Αποθήκευση…" : saveLabel}
               </button>
             </div>
           </form>
@@ -414,7 +438,7 @@ export function RecordDrawer({
             )}
             <dl className="details-list">
               {fields[entry.kind]
-                .filter((field) => field.key !== "title")
+                .filter((field) => field.key !== "title" && (!readOnlyListing || details[field.key]))
                 .map((field) => (
                   <div
                     key={field.key}
@@ -465,13 +489,13 @@ export function RecordDrawer({
                 <dd>{personName(data.members, entry.assigned_to)}</dd>
               </div>
             </dl>
-            <div className="notes-block">
+            {!readOnlyListing && <div className="notes-block">
               <h3>
                 <NotebookPen size={16} />
                 Εσωτερικές σημειώσεις
               </h3>
               <p>{entry.data.notes || "Δεν υπάρχουν σημειώσεις."}</p>
-            </div>
+            </div>}
             {isPrivate && entry.data.proposal && (
               <div className="drawer-actions">
                 <button type="button" className="secondary" onClick={async () => {
@@ -492,10 +516,32 @@ export function RecordDrawer({
                 repository={photoRepository}
                 canWrite={writable}
                 canDelete={manager}
+                onBusyChange={setGalleryBusy}
+                onChanged={isPrivate ? undefined : () => onPhotosChanged(entry)}
               />
             )}
-            {entry.kind === "property" && manager && (
-              <SitePublication entry={entry} />
+            {entry.kind === "property" && reviewer && (
+              <>
+                {entry.data.publication === "Προς έγκριση" && (
+                  <section className="linked-section">
+                    <h3>Έλεγχος αγγελίας</h3>
+                    <p className="field-hint">Ελέγξτε τα στοιχεία και τις φωτογραφίες. Μετά την έγκριση μπορείτε να δημοσιεύσετε την αγγελία.</p>
+                    <button className="primary" type="button" disabled={busy || galleryBusy}
+                      onClick={() => void changePublication("Εγκεκριμένο")}>
+                      <Check size={16} /> Έγκριση αγγελίας
+                    </button>
+                  </section>
+                )}
+                <SitePublication entry={entry} blocked={busy || galleryBusy} />
+              </>
+            )}
+            {canSaveDraft && writable && (
+              <div className="drawer-actions">
+                <button className="primary" type="button" disabled={busy || galleryBusy}
+                  onClick={() => void changePublication("Προς έγκριση")}>
+                  Προς έγκριση
+                </button>
+              </div>
             )}
             {entry.kind === "request" && (
               <div className="linked-section">
@@ -570,6 +616,7 @@ export function RecordDrawer({
                   type="button"
                   className="primary"
                   onClick={() => setEditing(true)}
+                  disabled={busy || galleryBusy}
                 >
                   <NotebookPen size={16} />
                   Επεξεργασία

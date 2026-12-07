@@ -9,7 +9,7 @@ type Status = {
   dispatch_error?: string;
   listings?: { property_id: string; revision: string }[];
 };
-export function SitePublication({ entry }: { entry: Entry }) {
+export function SitePublication({ entry, blocked }: { entry: Entry; blocked: boolean }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -19,7 +19,7 @@ export function SitePublication({ entry }: { entry: Entry }) {
     setError("");
     try {
       const { data, error } = await supabase.functions.invoke("publish-site", {
-        body: { action, property_id: entry.id },
+        body: { action, property_id: entry.id, updated_at: entry.updated_at },
       });
       if (error) {
         let message = error.message;
@@ -82,7 +82,7 @@ export function SitePublication({ entry }: { entry: Entry }) {
         <button
           className="primary"
           type="button"
-          disabled={busy || entry.data.publication !== "Εγκεκριμένο"}
+          disabled={blocked || busy || entry.data.publication !== "Εγκεκριμένο"}
           onClick={() => void action("publish")}
         >
           {busy ? "Παρακαλώ περιμένετε…" : "Δημοσίευση / ενημέρωση"}
@@ -90,7 +90,7 @@ export function SitePublication({ entry }: { entry: Entry }) {
         <button
           className="secondary"
           type="button"
-          disabled={busy}
+          disabled={blocked || busy}
           onClick={() => void action("withdraw")}
         >
           Απόσυρση
@@ -98,7 +98,7 @@ export function SitePublication({ entry }: { entry: Entry }) {
         <button
           className="text-btn"
           type="button"
-          disabled={busy}
+          disabled={blocked || busy}
           onClick={() => void action("status")}
         >
           Έλεγχος κατάστασης
@@ -106,7 +106,7 @@ export function SitePublication({ entry }: { entry: Entry }) {
         <button
           className="text-btn"
           type="button"
-          disabled={busy}
+          disabled={blocked || busy}
           onClick={() => void action("retry")}
         >
           Επανάληψη ενημέρωσης site

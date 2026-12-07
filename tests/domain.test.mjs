@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canEdit, canManage, matches } from "../src/domain/model.ts";
+import { canApproveListings, canEdit, canManage, matches } from "../src/domain/model.ts";
 import { contactWebsiteHref, createEntry, validateEntry } from "../src/domain/records.ts";
 import { validateConfiguration } from "../src/lib/config.ts";
 import { readAuthCallback } from "../src/lib/auth-callback.ts";
@@ -168,4 +168,13 @@ test("invitation and recovery callback intent survives URL token processing", ()
     "Expired link",
   );
   assert.equal(readAuthCallback("https://crm.example/?type=signup").type, null);
+});
+
+test("only the active designated manager sees approval and site actions", () => {
+  for (const member of [owner, tech]) {
+    assert.equal(canApproveListings(member), false);
+    assert.equal(canApproveListings({ ...member, listing_approver: true }), true);
+    assert.equal(canApproveListings({ ...member, active: false, listing_approver: true }), false);
+  }
+  assert.equal(canApproveListings({ ...agent, listing_approver: true }), false);
 });

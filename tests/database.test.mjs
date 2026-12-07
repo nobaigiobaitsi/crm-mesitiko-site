@@ -287,11 +287,107 @@ test("migrations enforce roles, assignment, validation, audit and private photos
     await as(owner);
     await db.exec("delete from storage.objects where bucket_id='private-property-photos'; delete from public.crm_private_photos;");
     assert.equal((await db.query("delete from public.crm_private_properties returning id")).rows[0].id, privateId);
+    // Migration 007 runs against existing members and uses the selected user's UID.
+    await db.exec("reset role");
+    const approvalSql = (await readFile(new URL("../supabase/007_agent_approval.sql", import.meta.url), "utf8"))
+      .replace("YOUR_USER_UID", tech);
+    await db.exec(approvalSql);
+    await db.exec(approvalSql);
+    assert.deepEqual((await db.query("select id from public.crm_members where listing_approver")).rows, [{ id: tech }]);
+    const other = "10000000-0000-4000-8000-000000000005";
+    const taskData = { title: "Call", date: "2026-12-10", priority: "Κανονική", status: "Ανοιχτή", property: other };
+    const requestData = { title: "Search", budget: "500000", transaction: "Πώληση", status: "Ενεργή" };
+    const draft = { ...data, publication: "Πρόχειρο" };
+    const pending = { ...data, publication: "Προς έγκριση" };
+    const insertProperty = (id, values, member) => db.query(
+      "insert into public.crm_records(id,kind,data,assigned_to) values ($1,'property',$2,$3) returning *",
+      [id, values, member],
+    );
+    const editProperty = (changes) => db.query(
+      "update public.crm_records set data=data || $2::jsonb where id=$1 returning *", [property, changes],
+    );
+    const publish = (actor, version, title) => db.query(
+      "select public.leaf_website_commit($1,$2,$3,$4)", [property, { id: "listing", title }, actor, version],
+    );
+    await as(tech);
+    await insertProperty(other, { ...data, code: "LF-OTHER", contact, notes: "hidden", address: "hidden",
+      website_json: JSON.stringify({ locales: { el: { description: "Greek description", secret: "hidden" } }, private: "hidden" }) }, owner);
+    const otherPath = other + "/" + photo + ".jpg";
+    await db.query("insert into storage.objects(bucket_id,name) values('property-photos',$1)", [otherPath]);
+    await db.query("insert into public.crm_photos(property_id,id,path) values($1,$2,$3)", [other, photo, otherPath]);
+    await as(agent);
+    const summaries = (await db.query("select * from public.crm_other_listings()")).rows;
+    assert.equal(summaries.length, 1);
+    assert.equal(summaries[0].data.code, "LF-OTHER");
+    assert.equal(JSON.parse(summaries[0].data.website_json).locales.el.description, "Greek description");
+    assert.equal(summaries[0].data.website_json.includes("hidden"), false);
+    for (const key of ["address", "notes", "contact"]) assert.equal(key in summaries[0].data, false);
+    assert.equal((await db.query("select * from public.crm_records where id=$1", [other])).rows.length, 0);
+    assert.equal((await db.query("update public.crm_records set data=data where id=$1 returning id", [other])).rows.length, 0);
+    assert.equal((await db.query("select * from storage.objects where name=$1", [otherPath])).rows.length, 1);
+    assert.equal((await db.query("select * from public.crm_photos where property_id=$1", [other])).rows.length, 1);
+    await assert.rejects(db.query("select public.leaf_reorder_photos($1,$2)", [other,[photo]]), /επιτρέπεται/);
+    await assert.rejects(db.query("update public.crm_members set listing_approver=true where id=$1", [agent]));
+    await assert.rejects(insertProperty(property, data, agent), /έγκριση/);
+    await assert.rejects(insertProperty(property, pending, owner));
+    await insertProperty(property, draft, agent);
+    await editProperty({ publication: "Προς έγκριση" });
+    await insertProperty("10000000-0000-4000-8000-000000000007", { ...pending, code: "LF-DIRECT" }, agent);
+    await assert.rejects(editProperty({ publication: "Εγκεκριμένο" }), /έγκριση/);
+    const myContact = (await db.query(
+      "insert into public.crm_records(kind,data,assigned_to) values ('contact',$1,$2) returning id",
+      [{ title: "My contact", type: "Αγοραστής" }, agent],
+    )).rows[0].id;
+    for (const [kind, values] of [["request", { ...requestData, contact: myContact }], ["task", taskData]]) {
+      const result = await db.query("insert into public.crm_records(kind,data,assigned_to) values($1,$2,$3) returning id",
+        [kind, values, agent]);
+      assert.equal(result.rows.length, 1);
+    }
+    await assert.rejects(publish(agent, null, "agent"));
+    await as(owner);
+    await assert.rejects(editProperty({ publication: "Εγκεκριμένο" }), /έγκριση/);
+    await assert.rejects(publish(owner, null, "owner"));
+    await as(tech);
+    const approved = (await editProperty({ publication: "Εγκεκριμένο", contact })).rows[0];
+    const version = async () => (await db.query("select updated_at::text as v from public.crm_records where id=$1",[property])).rows[0].v;
+    assert.equal(approved.data.publication, "Εγκεκριμένο");
+    const initialVersion = await version();
+    await db.exec("set role service_role");
+    await assert.rejects(publish(owner, initialVersion, "wrong UID"), /επιτρέπεται/);
+    await publish(tech, initialVersion, "first");
+    await as(agent);
+    const newPhoto = "20000000-0000-4000-8000-000000000006";
+    await db.query("insert into public.crm_photos(property_id,id,path) values($1,$2,$3)", [property,newPhoto,property+"/"+newPhoto+".jpg"]);
+    const status = async () => (await db.query("select data->>'publication' as state from public.crm_records where id=$1", [property])).rows[0].state;
+    assert.equal(await status(), "Προς έγκριση");
+    await as(tech);
+    await editProperty({ publication: "Εγκεκριμένο" });
+    await as(agent);
+    await db.query("select public.leaf_reorder_photos($1,$2)", [property,[newPhoto]]);
+    assert.equal(await status(), "Προς έγκριση");
+    await as(tech);
+    await editProperty({ publication: "Εγκεκριμένο" });
+    await as(agent);
+    await editProperty({ title: "agent changes" });
+    assert.equal(await status(), "Προς έγκριση");
+    const pendingVersion = await version();
+    await db.exec("set role service_role");
+    await assert.rejects(publish(tech, pendingVersion, "pending"), /έγκριση/);
+    assert.equal((await db.query("select public.leaf_website_export() as snapshot")).rows[0].snapshot.listings[0].title, "first");
+    await as(tech);
+    await editProperty({ publication: "Εγκεκριμένο" });
+    const finalVersion = await version();
+    await db.exec("set role service_role");
+    await assert.rejects(publish(tech, initialVersion, "stale"), /άλλαξε/);
+    await publish(tech, finalVersion, "final");
+    await as(outsider);
+    assert.deepEqual((await db.query("select * from public.crm_other_listings()")).rows, []);
     await db.exec("reset role");
     await db.query("update public.crm_members set active=false where id=$1", [
       agent,
     ]);
     await as(agent);
+    assert.deepEqual((await db.query("select * from public.crm_other_listings()")).rows, []);
     assert.equal(
       (await db.query("select * from public.crm_records")).rows.length,
       0,

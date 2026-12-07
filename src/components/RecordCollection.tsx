@@ -43,12 +43,16 @@ export function RecordCollection({
   const [query, setQuery] = useState(""),
     [municipality, setMunicipality] = useState(""),
     [status, setStatus] = useState(""),
+    [pendingOnly, setPendingOnly] = useState(false),
     [assignee, setAssignee] = useState("");
   const filters =
     fields[kind].find(
       (field) => field.key === (kind === "contact" ? "type" : "status"),
     )?.options || [];
   const properties = data.entries.filter((entry) => entry.kind === "property");
+  const pendingCount = properties.filter(
+    (entry) => entry.data.publication === "Προς έγκριση",
+  ).length;
   const isPrivate = kind === "private_property";
   const propertyList = kind === "property" || isPrivate;
   const entries = (isPrivate ? data.privateProperties : data.entries)
@@ -58,6 +62,7 @@ export function RecordCollection({
         !status || entry.data.status === status || entry.data.type === status,
     )
     .filter((entry) => kind !== "property" || !municipality || recordMunicipalityId(entry.data) === municipality)
+    .filter((entry) => !pendingOnly || entry.data.publication === "Προς έγκριση")
     .filter((entry) => !assignee || entry.assigned_to === assignee)
     .filter((entry) =>
       normalizeText(
@@ -134,6 +139,16 @@ export function RecordCollection({
               ))}
           </select>
         </label>
+        {kind === "property" && (
+          <button
+            type="button"
+            className={pendingOnly ? "primary" : "secondary"}
+            aria-pressed={pendingOnly}
+            onClick={() => setPendingOnly(!pendingOnly)}
+          >
+            Προς έγκριση ({pendingCount})
+          </button>
+        )}
         <span className="result-count">{entries.length} εγγραφές</span>
       </div>
       {propertyList ? (

@@ -14,8 +14,9 @@ Deno.serve(async (request: Request) => {
     const client=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
     const {data:auth,error:authError}=await client.auth.getUser(token);
     if(authError || !auth.user) return reply(401,{error:'Η σύνδεση έληξε.'});
-    const {data:member}=await client.from('crm_members').select('role,active').eq('id',auth.user.id).single();
-    if(!member?.active || !['owner','technical'].includes(member.role)) return reply(403,{error:'Η δημοσίευση απαιτεί διαχειριστή.'});
+    const {data:member}=await client.from('crm_members').select('role,active,listing_approver').eq('id',auth.user.id).single();
+    if(!member?.active || !member.listing_approver || !['owner','technical'].includes(member.role))
+      return reply(403,{error:'Η δημοσίευση απαιτεί τον εξουσιοδοτημένο χρήστη.'});
     const body=await request.json();
     if(body.action==='status') {
       const {data:state,error}=await client.from('website_publications').select('*').eq('id',true).single();
@@ -43,9 +44,13 @@ Deno.serve(async (request: Request) => {
     } else {
       if(!uuid.test(body.property_id || '')) return reply(400,{error:'Μη έγκυρο ακίνητο.'});
       let payload=null;
+      let expectedVersion: string | null = null;
       if(body.action==='publish') {
         const {data:record,error}=await client.from('crm_records').select('*').eq('id',body.property_id).eq('kind','property').single();
         if(error) throw error;
+        if(record.updated_at !== body.updated_at)
+          return reply(409,{error:'Η αγγελία άλλαξε. Ανανεώστε και ελέγξτε την ξανά.'});
+        expectedVersion = record.updated_at;
         const {data:rows,error:photoError}=await client.from('crm_photos').select('*').eq('property_id',body.property_id).order('sort_order').order('created_at').order('id');
         if(photoError) throw photoError;
         const photos=rows || [];
@@ -60,7 +65,12 @@ Deno.serve(async (request: Request) => {
           if(uploadError && !String(uploadError.message).includes('already exists')) throw uploadError;
         }
       }
-      const {data,error}=await client.rpc('leaf_website_commit',{p_property_id:body.property_id,p_payload:payload});
+      const {data,error}=await client.rpc('leaf_website_commit',{
+        p_property_id:body.property_id,
+        p_payload:payload,
+        p_actor_id:auth.user.id,
+        p_expected_updated_at:expectedVersion,
+      });
       if(error) throw error;
       revision=data;
     }

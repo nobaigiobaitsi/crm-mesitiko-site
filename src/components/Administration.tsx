@@ -1,5 +1,6 @@
 import { Download, History, RefreshCw, ShieldCheck } from "lucide-react";
 import {
+  canApproveListings,
   canManage,
   initials,
   personName,
@@ -15,8 +16,7 @@ export function Team({ data }: { data: Workspace }) {
       <div className="section-intro">
         <ShieldCheck size={20} />
         <p>
-          Κάθε συνεργάτης έχει προσωπικό λογαριασμό. Οι μεσίτες έχουν πρόσβαση
-          στις δικές τους αναθέσεις.
+          Κάθε συνεργάτης έχει προσωπικό λογαριασμό. Οι μεσίτες βλέπουν όλες τις αγγελίες και επεξεργάζονται τις δικές τους αναθέσεις.
         </p>
       </div>
       <div className="cards-grid">
@@ -27,9 +27,11 @@ export function Team({ data }: { data: Workspace }) {
             <h3>{member.name}</h3>
             <p>{roleLabels[member.role]}</p>
             <div className="member-permissions">
-              {canManage(member)
-                ? "Όλες οι εγγραφές, αναθέσεις και εσωτερικές εγκρίσεις"
-                : "Προσωπικές αναθέσεις και ενημερώσεις"}
+              {canApproveListings(member)
+                ? "Διαχείριση, έγκριση και δημοσίευση αγγελιών"
+                : canManage(member)
+                  ? "Διαχείριση εγγραφών και αναθέσεων"
+                  : "Νέες αγγελίες, προσωπικές αναθέσεις και υποβολή προς έγκριση"}
             </div>
           </div>
         ))}

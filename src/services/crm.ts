@@ -34,6 +34,13 @@ export function createCrmRepository(client: SupabaseClient) {
     }
   }
   return {
+    async getProperty(id: string): Promise<Entry> {
+      const { data, error } = await client.from("crm_records").select("*")
+        .eq("kind", "property").eq("id", id).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error(conflictMessage);
+      return data as Entry;
+    },
     async load(userId: string): Promise<Workspace> {
       const [entries, privateProperties, team, audit] = await Promise.all([
         records("crm_records"),
@@ -52,6 +59,20 @@ export function createCrmRepository(client: SupabaseClient) {
         throw new AccessDeniedError(
           "Ο λογαριασμός σας δεν έχει ενεργή πρόσβαση στο CRM. Επικοινωνήστε με τον διαχειριστή.",
         );
+      if (me.role === "agent") {
+        const assigned = new Set(entries.map((entry) => entry.id));
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await client.rpc("crm_other_listings")
+            .order("created_at", { ascending: false }).order("id")
+            .range(offset, offset + 499);
+          if (error) throw error;
+          for (const row of data as Entry[]) {
+            if (!assigned.has(row.id)) entries.push(row);
+          }
+          if (data.length < 500) break;
+        }
+        entries.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      }
       return {
         entries,
         privateProperties,

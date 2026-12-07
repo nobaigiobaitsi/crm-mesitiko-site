@@ -43,7 +43,7 @@ export function CrmApp({
   onRemoved,
 }: Props) {
   const [view, setView] = useState<View>("dashboard"),
-    [selected, setSelected] = useState<{ entry: Entry; isNew: boolean } | null>(
+    [selected, setSelected] = useState<{ entry: Entry; isNew: boolean; editorKey?: string } | null>(
       null,
     );
   const [busy, setBusy] = useState(false),
@@ -70,11 +70,23 @@ export function CrmApp({
       const saved = await repository.save(entry, exists);
       onSaved(saved);
       setSelected({ entry: saved, isNew: false });
-      setToast("Η εγγραφή αποθηκεύτηκε.");
+      setToast(saved.kind === "property" && saved.data.publication === "Προς έγκριση"
+        ? "Η αγγελία υποβλήθηκε προς έγκριση."
+        : "Η εγγραφή αποθηκεύτηκε.");
       void onRefresh();
     } finally {
       setBusy(false);
     }
+  }
+  async function refreshGalleryEntry(entry: Entry) {
+    const fresh = await repository.getProperty(entry.id);
+    onSaved(fresh);
+    setSelected((current) =>
+      current?.entry === entry
+        ? { ...current, entry: fresh, editorKey: current.editorKey ?? entry.updated_at }
+        : current,
+    );
+    void onRefresh();
   }
   async function remove(entry: Entry) {
     if (!canManage(data.me)) throw new Error("Δεν επιτρέπεται η διαγραφή.");
@@ -183,7 +195,7 @@ export function CrmApp({
       </Layout>
       {selected && (
         <RecordDrawer
-          key={`${selected.entry.id}:${selected.entry.updated_at}`}
+          key={`${selected.entry.id}:${selected.editorKey ?? selected.entry.updated_at}`}
           entry={selected.entry}
           isNew={selected.isNew}
           data={data}
@@ -194,6 +206,7 @@ export function CrmApp({
           }}
           onOpen={open}
           onSave={save}
+          onPhotosChanged={refreshGalleryEntry}
           onRemove={remove}
         />
       )}

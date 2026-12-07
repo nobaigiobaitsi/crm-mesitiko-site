@@ -29,7 +29,7 @@ for(const p of catalog) {
   check(await client.from('crm_records').insert({id,kind:'property',assigned_to:owner,data:{
    title:p.locales.el.title,code,area:p.locales.el.cardAddress || p.area,
    price:String(p.price),sqm:String(p.sqm),beds:String(p.rooms || 0),type:types[p.type],transaction:p.transaction==='rent'?'Ενοικίαση':'Πώληση',
-   status:({sold:'Πουλήθηκε',rented:'Ενοικιάστηκε',hidden:'Ανενεργό'})[p.status] || 'Διαθέσιμο',publication:'Εγκεκριμένο',
+   status:({sold:'Πουλήθηκε',rented:'Ενοικιάστηκε',hidden:'Ανενεργό'})[p.status] || 'Διαθέσιμο',publication:'Προς έγκριση',
    website_json:JSON.stringify(p),import_source:'leaf-site-v1',import_complete:'no',
   }}));
  }

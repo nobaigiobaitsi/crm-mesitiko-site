@@ -19,6 +19,7 @@ export interface Member {
   name: string;
   role: Role;
   active: boolean;
+  listing_approver?: boolean;
 }
 export interface AuditEntry {
   id: number;
@@ -67,6 +68,8 @@ export const roleLabels: Record<Role, string> = {
 };
 export const canManage = (member: Member) =>
   member.active && member.role !== "agent";
+export const canApproveListings = (member: Member) =>
+  canManage(member) && member.listing_approver === true;
 export const canEdit = (member: Member, entry: Entry) =>
   member.active && (canManage(member) || entry.assigned_to === member.id);
 

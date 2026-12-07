@@ -11,12 +11,16 @@ export function PropertyGallery({
   repository,
   canWrite,
   canDelete,
+  onChanged,
+  onBusyChange,
 }: {
   propertyId: string;
   isPrivate?: boolean;
   repository: PhotoRepository;
   canWrite: boolean;
   canDelete: boolean;
+  onChanged?: () => Promise<void>;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const dragSource = useRef<string | null>(null);
   const mutationInProgress = useRef(false);
@@ -60,26 +64,32 @@ export function PropertyGallery({
     if (!files.length || !canWrite || mutationInProgress.current) return;
     mutationInProgress.current = true;
     setBusy(true);
+    onBusyChange(true);
     setError("");
+    let uploaded = 0;
     try {
       if (photos.length + files.length > 40)
         throw new Error("Έως 40 φωτογραφίες ανά ακίνητο.");
-      for (const file of files)
+      for (const file of files) {
         await repository.upload(
           propertyId,
           await preparePhoto(file),
           file.name,
         );
+        uploaded++;
+      }
     } catch (error) {
       setError((error as Error).message);
     } finally {
       try {
+        if (uploaded) await onChanged?.();
         await refresh();
       } catch (error) {
         setError((error as Error).message);
       }
       mutationInProgress.current = false;
       setBusy(false);
+      onBusyChange(false);
     }
   }
   async function move(index: number, target: number) {
@@ -95,6 +105,7 @@ export function PropertyGallery({
       return;
     mutationInProgress.current = true;
     setBusy(true);
+    onBusyChange(true);
     setError("");
     try {
       const ordered = [...photos];
@@ -104,6 +115,7 @@ export function PropertyGallery({
         propertyId,
         ordered.map((item) => item.id),
       );
+      await onChanged?.();
       setPhotos(ordered);
       setAnnouncement(
         `Η φωτογραφία μετακινήθηκε στη θέση ${target + 1}. Η σειρά αποθηκεύτηκε.`,
@@ -113,15 +125,18 @@ export function PropertyGallery({
     } finally {
       mutationInProgress.current = false;
       setBusy(false);
+      onBusyChange(false);
     }
   }
   async function remove(photo: Photo) {
     if (!canDelete || mutationInProgress.current) return;
     mutationInProgress.current = true;
     setBusy(true);
+    onBusyChange(true);
     setError("");
     try {
       await repository.remove(photo);
+      await onChanged?.();
       await refresh();
       setConfirm("");
     } catch (error) {
@@ -129,6 +144,7 @@ export function PropertyGallery({
     } finally {
       mutationInProgress.current = false;
       setBusy(false);
+      onBusyChange(false);
     }
   }
   return (
