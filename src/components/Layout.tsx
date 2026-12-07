@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   Users,
   Presentation, 
-  Stamp
+  Stamp,
+  Mail
 } from "lucide-react";
 import {
   canManage,
@@ -153,7 +154,6 @@ export function Layout({
             </button>
           ))}
         </nav>
-        <div className="nav-caption manage-caption">ΔΙΑΧΕΙΡΙΣΗ</div>
         <div className="nav-caption manage-caption">ΕΡΓΑΛΕΙΑ LEAF</div>
         <nav aria-label="Εργαλεία Leaf">
           <a
@@ -177,7 +177,19 @@ export function Layout({
             <Stamp size={19} aria-hidden="true" />
               Watermark Studio
           </a>
+
+          <a
+            href="https://leaf-partner-mailer.pages.dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Partner Mailer — ανοίγει σε νέα καρτέλα"
+            onClick={() => setMobile(false)}
+          >
+            <Mail size={19} aria-hidden="true" />
+              Partner Mailer
+          </a>
         </nav>
+        <div className="nav-caption manage-caption">ΔΙΑΧΕΙΡΙΣΗ</div>
         <nav aria-label="Διαχείριση">
           {management
             .filter((item) => item.id !== "history" || canManage(data.me))
