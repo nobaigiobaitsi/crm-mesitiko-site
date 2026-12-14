@@ -205,9 +205,9 @@ export const fields: Record<Kind, Field[]> = {
     },
     {
       key: "budget",
-      label: "Μέγιστο budget (€)",
+      label: "Μέγιστο budget (€) (προαιρετικό)",
       type: "number",
-      required: true,
+      help: "Αφήστε το κενό αν ο πελάτης δεν έχει ανώτατο όριο budget.",
     },
     { key: "minsqm", label: "Ελάχιστα τ.μ.", type: "number" },
     { key: "minbeds", label: "Ελάχιστα υπνοδωμάτια", type: "number" },

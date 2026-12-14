@@ -216,7 +216,11 @@ export function RecordCollection({
                     {entry.data.transaction}
                   </p>
                   <div className="budget">
-                    έως<strong>{money(entry.data.budget)}</strong>
+                    {entry.data.budget?.trim() ? (
+                      <>έως<strong>{money(entry.data.budget)}</strong></>
+                    ) : (
+                      <strong>Χωρίς όριο budget</strong>
+                    )}
                     <small>από {entry.data.minsqm || "0"} τ.μ.</small>
                   </div>
                   <div className="card-detail">

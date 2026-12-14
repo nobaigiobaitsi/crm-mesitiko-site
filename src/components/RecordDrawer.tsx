@@ -476,7 +476,9 @@ export function RecordDrawer({
                         <a href={`tel:${entry.data.phone}`}>
                           {entry.data.phone}
                         </a>
-                      ) : field.key === "price" || field.key === "budget" ? (
+                      ) : field.key === "budget" ? (
+                        entry.data.budget?.trim() ? money(entry.data.budget) : "Χωρίς όριο budget"
+                      ) : field.key === "price" ? (
                         entry.data[field.key] ? money(entry.data[field.key]) : "—"
                       ) : (
                         details[field.key] || "—"
