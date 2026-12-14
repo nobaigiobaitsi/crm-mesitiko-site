@@ -1,0 +1,19 @@
+LEAF local street index for Greece
+Map data © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+
+The databases in this directory are made available under the Open Database
+License, version 1.0 (ODbL).
+https://opendatacommons.org/licenses/odbl/1-0/
+Any rights in individual contents of these databases are licensed under
+the Database Contents License, version 1.0.
+https://opendatacommons.org/licenses/dbcl/1-0/
+
+Source: Geofabrik Greece extract, greece-261213.osm.pbf, 2026-12-13.
+https://download.geofabrik.de/europe/greece.html
+Changes: grouped named ways and numbered street addresses by municipality
+using administrative boundaries. Reduced way geometries to bounds and
+building geometries to representative points. Rounded coordinates to 1e-4
+degrees. Each JSON file contains a municipality ID, an initial map view
+and a table of street names, bounds and numbered points.
+This attribution and license apply to the geographic data in this directory.

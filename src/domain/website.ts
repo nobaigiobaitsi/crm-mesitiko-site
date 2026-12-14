@@ -23,7 +23,7 @@ export function selectMapArea(lat: number, lng: number) {
 
 export function draftMapArea(draft: RecordData) {
   if (
-    draft.site_map_mode !== "area" ||
+    !["area", "auto"].includes(draft.site_map_mode) ||
     !draft.site_map_lat?.trim() ||
     !draft.site_map_lng?.trim()
   )
@@ -33,6 +33,31 @@ export function draftMapArea(draft: RecordData) {
     lng: Number(draft.site_map_lng),
     radius: Number(draft.site_map_radius),
   });
+}
+
+// A draft only queues a lookup when an input changes or the user requests it.
+// Merely opening a saved record must never generate a new displaced centre.
+export function automaticMap(draft: RecordData) {
+  return {
+    site_map_mode: "auto",
+    site_map_lat: "",
+    site_map_lng: "",
+    site_map_lookup:
+      draft.address?.trim() && draft.municipalityId ? "pending" : "",
+  };
+}
+
+export function changeLocation(
+  draft: RecordData,
+  fields: Record<string, string>,
+): RecordData {
+  const next = { ...draft, ...fields };
+  const moved = next.municipalityId !== draft.municipalityId;
+  if (!moved && next.address?.trim() === draft.address?.trim()) return next;
+  if (next.site_map_mode === "auto") return { ...next, ...automaticMap(next) };
+  if (moved && draft.municipalityId)
+    return { ...next, site_map_lat: "", site_map_lng: "" };
+  return next;
 }
 
 export function publicDraft(data: RecordData): RecordData {
@@ -50,16 +75,29 @@ export function publicDraft(data: RecordData): RecordData {
     data.import_source !== "leaf-site-v1" &&
     website.mapArea === undefined &&
     Boolean(website.mapUrl);
+  const automatic =
+    website.mapAuto === true ||
+    (!area &&
+      !legacyMap &&
+      website.mapArea === undefined &&
+      !data.address?.trim());
   const fact = (key: string, lang: string) =>
     facts.find((item: any) => item.key === key)?.value?.[lang] || "";
   return {
     ...data,
     municipalityId: recordMunicipalityId(data),
-    site_map_mode: area ? "area" : legacyMap ? "legacy" : "off",
+    site_map_mode: automatic
+      ? "auto"
+      : area
+        ? "area"
+        : legacyMap
+          ? "legacy"
+          : "off",
+    site_map_lookup: "",
     site_map_legacy: legacyMap ? "yes" : "",
     site_map_lat: String(area?.lat ?? ""),
     site_map_lng: String(area?.lng ?? ""),
-    site_map_radius: String(area?.radius ?? 300),
+    site_map_radius: String(area?.radius ?? (automatic ? 500 : 300)),
     site_title_el: website.locales?.el?.title || "",
     site_title_en: website.locales?.en?.title || "",
     site_description_el: website.locales?.el?.description || "",
@@ -86,18 +124,36 @@ export function savePublicDraft(data: RecordData): RecordData {
   } catch {
     /* reconstruct */
   }
+  const automatic = data.site_map_mode === "auto";
+  if (automatic && data.site_map_lookup === "pending")
+    throw new Error("Περιμένετε να ολοκληρωθεί η αναζήτηση της διεύθυνσης.");
+  if (
+    automatic &&
+    !draftMapArea(data) &&
+    (website.mapArea ||
+      (website.mapUrl && data.import_source !== "leaf-site-v1"))
+  ) {
+    throw new Error(
+      "Ελέγξτε την τοποθεσία πριν αφαιρέσετε τον παλιό χάρτη. Επιλέξτε σημείο ή «Χωρίς χάρτη».",
+    );
+  }
   if (data.import_source === "leaf-site-v1") {
     // Only the stable identity is needed from the old record. The form below
     // rebuilds the public content, including intentionally empty values.
     website = { id: website.id, slug: website.slug, publicFieldsVersion: 2 };
   }
-  if (data.site_map_mode === "area" || data.site_map_mode === "off") {
+  if (
+    automatic ||
+    data.site_map_mode === "area" ||
+    data.site_map_mode === "off"
+  ) {
     const area = draftMapArea(data);
     if (data.site_map_mode === "area" && !area)
       throw new Error(
         "Επιλέξτε σημείο στον χάρτη της ενότητας «Τοποθεσία» ή επιλέξτε «Χωρίς χάρτη».",
       );
     delete website.mapUrl;
+    website.mapAuto = automatic;
     website.mapArea = area;
     for (const lang of ["el", "en"]) delete website.locales?.[lang]?.mapNote;
   }

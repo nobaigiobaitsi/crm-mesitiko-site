@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { publicDraft, savePublicDraft } from "../domain/website";
+import { changeLocation, publicDraft, savePublicDraft } from "../domain/website";
 import { fields, privatePropertySections, propertySections } from "../domain/fields";
 import {
   canApproveListings,
@@ -77,6 +77,15 @@ export function RecordDrawer({
     [confirm, setConfirm] = useState(false);
   const manager = canManage(data.me),
     writable = canEdit(data.me, entry);
+  const mapPending = entry.kind === "property" && draft.site_map_lookup === "pending";
+  const changeMap = useCallback((patch: Record<string,string>, lookup?: { address: string; municipalityId: string }) => {
+    setDraft(current => {
+      if (lookup && (current.site_map_lookup !== "pending" ||
+          current.site_map_mode !== "auto" || current.address !== lookup.address ||
+          current.municipalityId !== lookup.municipalityId)) return current;
+      return { ...current, ...patch };
+    });
+  }, []);
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -210,7 +219,7 @@ export function RecordDrawer({
                 key="save-property"
                 type="submit"
                 form="record-editor"
-                disabled={busy}
+                disabled={busy || mapPending}
               >
                 <Check size={16} /> {busy ? "Αποθήκευση…" : saveLabel}
               </button>
@@ -280,14 +289,11 @@ export function RecordDrawer({
                           value={draft.municipalityId}
                           required
                           disabled={busy}
-                          onChange={(id: string) => setDraft({
-                            ...draft,
+                          onChange={(id: string) => setDraft(current => changeLocation(current, {
                             municipalityId: id,
-                            ...(draft.municipalityId && draft.municipalityId !== id
-                              ? { site_map_lat: "", site_map_lng: "" } : {}),
-                            area: draft.area === municipalityById(draft.municipalityId)?.el
-                              ? municipalityById(id)?.el || "" : draft.area,
-                          })}
+                            area: current.area === municipalityById(current.municipalityId)?.el
+                              ? municipalityById(id)?.el || "" : current.area,
+                          }))}
                         />
                       ) : field.options ? (
                         <select
@@ -352,12 +358,12 @@ export function RecordDrawer({
                           maxLength={500}
                           required={field.required}
                           value={draft[field.key] || ""}
-                          onChange={(event) =>
-                            setDraft({
-                              ...draft,
-                              [field.key]: event.target.value,
-                            })
-                          }
+                          onChange={(event) => {
+                            const patch = { [field.key]: event.target.value };
+                            setDraft(current => field.key === "address" && entry.kind === "property"
+                              ? changeLocation(current,patch)
+                              : { ...current, ...patch });
+                          }}
                         />
                       )}
                       {field.help && <small>{field.help}</small>}
@@ -367,7 +373,7 @@ export function RecordDrawer({
                     <MapEditor
                       key={draft.municipalityId}
                       draft={draft}
-                      change={patch => setDraft(current => ({ ...current, ...patch }))}
+                      change={changeMap}
                     />
                   )}
                   {section.id === "management" && (
@@ -416,11 +422,11 @@ export function RecordDrawer({
                 Ακύρωση
               </button>
               {canSaveDraft && (
-                <button className="secondary" disabled={busy} type="submit" value="draft">
+                <button className="secondary" disabled={busy || mapPending} type="submit" value="draft">
                   Αποθήκευση προχείρου
                 </button>
               )}
-              <button className="primary" disabled={busy} type="submit">
+              <button className="primary" disabled={busy || mapPending} type="submit">
                 <Check size={16} />
                 {busy ? "Αποθήκευση…" : saveLabel}
               </button>
