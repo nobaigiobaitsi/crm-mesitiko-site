@@ -1,5 +1,6 @@
 import { importedPublicFields, importedPhotoLabels } from './legacy-listing.js';
 import { municipalityById, legacyMunicipalityId } from './municipalities.js';
+import { publicMapArea } from './map-area.js';
 const types = { 'Διαμέρισμα':'diamerisma', 'Μονοκατοικία':'monokatoikia', 'Μεζονέτα':'mezoneta', 'Οικόπεδο':'oikopedo', 'Επαγγελματικός χώρος':'epaggelmatikos' };
 function string(value, max = 500, required = false) {
   if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new Error('Συμπληρώστε σωστά τα δημόσια στοιχεία του ακινήτου.');
@@ -27,6 +28,10 @@ export function publicPayload(data, photos) {
     source.locales?.el?.cardAddress, source.locales?.en?.cardAddress);
   if (municipalityId && !municipalityById(municipalityId)) throw new Error('Επιλέξτε έγκυρο δήμο για την περιοχή αναζήτησης.');
   const imported = data.import_source === 'leaf-site-v1';
+  // Missing = legacy Google embed. Explicit null = no map, even with a stale URL.
+  const hasMapSetting = source.mapArea !== undefined;
+  const mapArea = publicMapArea(source.mapArea);
+  if (source.mapArea != null && !mapArea) throw new Error('Ελέγξτε την περιοχή και την ακτίνα του χάρτη.');
   if (imported) {
     // Project even on a direct publish of a record the new editor never saved.
     const fields = importedPublicFields(source);
@@ -39,7 +44,7 @@ export function publicPayload(data, photos) {
       title:string(l?.title,500,true),cardTitle:string(l?.cardTitle || l?.title,500,true),
       address:string(l?.address ?? '',500),cardAddress:string(l?.cardAddress ?? l?.address ?? '',500),
       description:string(l?.description,20000,true),location:string(l?.location ?? '',500),
-      mapNote:string(l?.mapNote ?? '',1000),path:route(l?.path,lang),
+      mapNote:hasMapSetting ? '' : string(l?.mapNote ?? '',1000),path:route(l?.path,lang),
       features:(Array.isArray(l?.features)?l.features:[]).slice(0,60).map(f=>string(f,500)),
     };
   }
@@ -57,7 +62,7 @@ export function publicPayload(data, photos) {
   }
   if (imported) photos = importedPhotoLabels(photos, locales);
   let mapUrl='';
-  if (source.mapUrl) {
+  if (!hasMapSetting && source.mapUrl) {
     const u=new URL(source.mapUrl);
     if (u.protocol!=='https:' || !['www.google.com','maps.google.com'].includes(u.hostname) || !u.pathname.startsWith('/maps')) throw new Error('Ο χάρτης πρέπει να είναι HTTPS Google Maps.');
     mapUrl=u.href;
@@ -71,6 +76,6 @@ export function publicPayload(data, photos) {
     status:data.status==='Πουλήθηκε'?'sold':data.status==='Ενοικιάστηκε'?'rented':'available',
     area:data.municipalityId || string(source.area || data.area,200,true),price:number(data.price),sqm:number(data.sqm),rooms:data.beds == null || data.beds === '' ? null : number(data.beds),
     bathrooms:source.bathrooms == null || source.bathrooms === '' ? null : number(source.bathrooms,100),wc:number(source.wc,100),additionalFacts,mapUrl,locales,
-    photos,cover:photos[0].src,
+    ...(mapArea ? {mapArea} : {}),photos,cover:photos[0].src,
   };
 }

@@ -33,6 +33,7 @@ import { MunicipalitySelect } from "./MunicipalitySelect";
 import { recordMunicipalityName } from "../domain/municipality";
 import { municipalityById } from "../../supabase/functions/_shared/municipalities.js";
 import { PropertyGallery } from "./PropertyGallery";
+import { MapEditor, MapPreview } from "./MapEditor";
 
 export function RecordDrawer({
   entry,
@@ -282,6 +283,8 @@ export function RecordDrawer({
                           onChange={(id: string) => setDraft({
                             ...draft,
                             municipalityId: id,
+                            ...(draft.municipalityId && draft.municipalityId !== id
+                              ? { site_map_lat: "", site_map_lng: "" } : {}),
                             area: draft.area === municipalityById(draft.municipalityId)?.el
                               ? municipalityById(id)?.el || "" : draft.area,
                           })}
@@ -360,6 +363,13 @@ export function RecordDrawer({
                       {field.help && <small>{field.help}</small>}
                     </label>
                   ))}
+                  {entry.kind === "property" && section.id === "location" && (
+                    <MapEditor
+                      key={draft.municipalityId}
+                      draft={draft}
+                      change={patch => setDraft(current => ({ ...current, ...patch }))}
+                    />
+                  )}
                   {section.id === "management" && (
                     <>
                       <label className={isProperty ? undefined : "wide"}>
@@ -491,6 +501,7 @@ export function RecordDrawer({
                 <dd>{personName(data.members, entry.assigned_to)}</dd>
               </div>
             </dl>
+            {entry.kind === "property" && <MapPreview details={details} />}
             {!readOnlyListing && <div className="notes-block">
               <h3>
                 <NotebookPen size={16} />

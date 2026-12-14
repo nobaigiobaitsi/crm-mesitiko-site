@@ -1,0 +1,124 @@
+.leaf-area-map {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #eff2ec;
+  color: #1b4332;
+}
+.leaf-area-map .leaf-area-surface {
+  height: 285px;
+  width: 100%;
+  background: #eff2ec;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+.leaf-area-map.is-editable .leaf-area-surface {
+  height: clamp(300px, 42vh, 430px);
+  cursor: crosshair;
+}
+.leaf-area-map .leaflet-tile-pane {
+  filter: saturate(0.34) brightness(1.025) contrast(0.93);
+}
+.leaf-area-map .leaflet-control-zoom {
+  border: none;
+  box-shadow: 0 1px 5px #14281e30;
+}
+.leaf-area-map .leaflet-control-zoom a {
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+  color: #1b4332;
+  text-decoration: none;
+}
+.leaf-area-map .leaflet-control-attribution {
+  font-size: 11px;
+  background: #fffffff0;
+}
+.leaf-area-map .leaflet-control-attribution a {
+  color: #215441;
+  text-decoration: underline;
+}
+.leaf-area-map .leaf-area-reset,
+.leaf-area-error button {
+  font:
+    600 12px/1.35 "Segoe UI",
+    Arial,
+    sans-serif;
+  padding: 9px 12px;
+  background: #fff;
+  border: 0;
+  border-radius: 5px;
+  color: #1b4332;
+  box-shadow: 0 1px 5px #14281e30;
+}
+.leaf-area-map .leaf-area-reset {
+  position: absolute;
+  z-index: 1001;
+  top: 10px;
+  left: 10px;
+}
+.leaf-area-error {
+  position: absolute;
+  inset: 0;
+  background: #eff2ec;
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px;
+}
+@media (max-width: 600px) {
+  .leaf-area-map .leaf-area-surface {
+    height: 250px;
+  }
+  .leaf-area-map .leaflet-control-zoom a {
+    width: 42px;
+    height: 42px;
+    line-height: 42px;
+  }
+}
+.map-editor {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.map-editor-options,
+.map-coordinates,
+.map-editor-status {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.map-editor-options > label {
+  flex: 1 1 160px;
+}
+.map-coordinates {
+  flex: 3 1 410px;
+}
+.map-coordinates label {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.map-coordinates button {
+  min-height: 44px;
+}
+.map-editor p,
+.map-editor-status {
+  color: #53665b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.map-editor p {
+  margin: 12px 0;
+}
+.map-editor p[role="alert"] {
+  color: #a22625;
+}
+.map-editor-status {
+  margin-top: 10px;
+  justify-content: space-between;
+  align-items: center;
+}

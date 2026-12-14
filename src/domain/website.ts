@@ -1,6 +1,39 @@
-import { recordMunicipalityId, recordMunicipalityName } from "./municipality.ts";
+import {
+  recordMunicipalityId,
+  recordMunicipalityName,
+} from "./municipality.ts";
 import type { RecordData } from "./model";
 import { importedPublicFields } from "../../supabase/functions/_shared/legacy-listing.js";
+import { publicMapArea } from "../../supabase/functions/_shared/map-area.js";
+
+// Displace on selection only. Never save the click, and never move the
+// public centre on subsequent edits, changes of radius or republications.
+export function selectMapArea(lat: number, lng: number) {
+  const [a, b] = crypto.getRandomValues(new Uint32Array(2));
+  const bearing = (a / 2 ** 32) * 2 * Math.PI;
+  const degrees = (60 + (b / 2 ** 32) * 60) / 111195;
+  return {
+    site_map_lat: (lat + degrees * Math.cos(bearing)).toFixed(4),
+    site_map_lng: (
+      lng +
+      (degrees * Math.sin(bearing)) / Math.cos((lat * Math.PI) / 180)
+    ).toFixed(4),
+  };
+}
+
+export function draftMapArea(draft: RecordData) {
+  if (
+    draft.site_map_mode !== "area" ||
+    !draft.site_map_lat?.trim() ||
+    !draft.site_map_lng?.trim()
+  )
+    return null;
+  return publicMapArea({
+    lat: Number(draft.site_map_lat),
+    lng: Number(draft.site_map_lng),
+    radius: Number(draft.site_map_radius),
+  });
+}
 
 export function publicDraft(data: RecordData): RecordData {
   let website: any = {};
@@ -12,11 +45,21 @@ export function publicDraft(data: RecordData): RecordData {
   if (data.import_source === "leaf-site-v1")
     Object.assign(website, importedPublicFields(website));
   const facts = website.additionalFacts || [];
+  const area = publicMapArea(website.mapArea);
+  const legacyMap =
+    data.import_source !== "leaf-site-v1" &&
+    website.mapArea === undefined &&
+    Boolean(website.mapUrl);
   const fact = (key: string, lang: string) =>
     facts.find((item: any) => item.key === key)?.value?.[lang] || "";
   return {
     ...data,
     municipalityId: recordMunicipalityId(data),
+    site_map_mode: area ? "area" : legacyMap ? "legacy" : "off",
+    site_map_legacy: legacyMap ? "yes" : "",
+    site_map_lat: String(area?.lat ?? ""),
+    site_map_lng: String(area?.lng ?? ""),
+    site_map_radius: String(area?.radius ?? 300),
     site_title_el: website.locales?.el?.title || "",
     site_title_en: website.locales?.en?.title || "",
     site_description_el: website.locales?.el?.description || "",
@@ -47,6 +90,16 @@ export function savePublicDraft(data: RecordData): RecordData {
     // Only the stable identity is needed from the old record. The form below
     // rebuilds the public content, including intentionally empty values.
     website = { id: website.id, slug: website.slug, publicFieldsVersion: 2 };
+  }
+  if (data.site_map_mode === "area" || data.site_map_mode === "off") {
+    const area = draftMapArea(data);
+    if (data.site_map_mode === "area" && !area)
+      throw new Error(
+        "Επιλέξτε σημείο στον χάρτη της ενότητας «Τοποθεσία» ή επιλέξτε «Χωρίς χάρτη».",
+      );
+    delete website.mapUrl;
+    website.mapArea = area;
+    for (const lang of ["el", "en"]) delete website.locales?.[lang]?.mapNote;
   }
   website.locales ||= {};
   for (const lang of ["el", "en"]) {
