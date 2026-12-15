@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spitogatosAreas, spitogatosSearch } from "../src/domain/spitogatos.ts";
+import { spitogatosSearch } from "../src/domain/spitogatos.ts";
+import {
+  filterRequestAreas,
+  formatRequestAreas,
+  parseRequestAreas,
+  requestAreas,
+} from "../src/domain/requestAreas.ts";
 
 const request = {
   transaction: "Πώληση",
@@ -87,6 +93,14 @@ test("distinguishes neighbourhoods, accepts common spellings and handles multipl
     ["Βούλα, Γλυφάδα", "pollaples_perioxes-2205,2208"],
     ["Βούλα / ΒΟΥΛΑ & Βουλιαγμένη", "pollaples_perioxes-2205,2206"],
     ["Γλυφάδα και Ελληνικό", "pollaples_perioxes-2208,2210"],
+    ["Γλυφάδα, Κηφισιά", "pollaples_perioxes-2208,2108"],
+    ["Βάρη - Βάρκιζα, Κηφισιά", "pollaples_perioxes-2203,2108"],
+    ["Βάρη · Βάρκιζα", "pollaples_perioxes-102203,2204"],
+    ["Βούλα · Αττική", "pollaples_perioxes-2205,105103"],
+    [
+      "Κουκάκι - Μακρυγιάννη · Αιξωνή · Αιξωνή",
+      "pollaples_perioxes-6011,106283",
+    ],
   ]) {
     assert.equal(
       spitogatosSearch({ transaction: "Πώληση", area }).href,
@@ -96,44 +110,68 @@ test("distinguishes neighbourhoods, accepts common spellings and handles multipl
   }
 });
 
-test("unmapped text is never sent and manual area selection retains the saved filters", () => {
+test("a missing or partly unrecognised area cannot start a misleading search", () => {
   for (const area of [
     undefined,
     "",
     "Αλλού",
     "Βούλα / Αλλού",
-    "Γλυφάδα, Κηφισιά",
+    "Γλυφάδα · Άγνωστη",
     "Βούλα?contact=123",
     "https://other.example/",
   ]) {
     const data = Object.freeze({ ...request, area, transaction: "Ενοικίαση" });
-    assert.deepEqual(spitogatosSearch(data), {
-      href: base + "rent",
-      needsArea: true,
-    });
-    assert.equal(
-      spitogatosSearch(data, "Βουλιαγμένη").href,
-      rent + "vouliagmeni/timi_eos-500000/emvado_apo-90/dwmatia_apo-2",
-    );
+    assert.deepEqual(spitogatosSearch(data), { needsArea: true });
   }
-  const paths = spitogatosAreas.map(
-    (area) => spitogatosSearch({ transaction: "Πώληση", area }).href,
-  );
-  assert.ok(paths.every((href) => href.startsWith(sale)));
-  assert.equal(new Set(paths).size, spitogatosAreas.length);
 });
 
-test("saved areas take precedence over a temporary choice and filters follow the current draft", () => {
-  const draft = { ...request, area: "", budget: "" };
+test("the list puts exact names before neighbourhoods and accepts accents and aliases", () => {
+  for (const area of requestAreas) {
+    assert.equal(filterRequestAreas(area.name)[0], area);
+  }
+  assert.equal(filterRequestAreas("γλυφαδα")[0].name, "Γλυφάδα");
+  assert.equal(filterRequestAreas("γλυφ")[0].name, "Γλυφάδα");
+  assert.equal(filterRequestAreas("Glifada")[0].name, "Γλυφάδα");
+  assert.equal(filterRequestAreas("πανόραμα βούλα")[0].name, "Πανόραμα Βούλας");
+  assert.deepEqual(filterRequestAreas("Άγνωστη περιοχή"), []);
+});
+
+test("every list choice works alone and all choices round-trip together in selection order", () => {
+  const locations = [...requestAreas].reverse();
+  const ids = locations.map((area) => area.id);
+  assert.ok(ids.length >= 101);
+  assert.ok(ids.every((id) => Number.isSafeInteger(id) && id > 0));
+  assert.equal(new Set(ids).size, ids.length);
+  const paths = locations.map(({ name, slug, parentId }) => {
+    if (parentId) assert.ok(ids.includes(parentId));
+    const url = spitogatosSearch({ transaction: "Πώληση", area: name }).href;
+    assert.equal(url, sale + slug);
+    return url;
+  });
+  assert.equal(new Set(paths).size, locations.length);
+  const saved = formatRequestAreas(locations);
+  assert.deepEqual(parseRequestAreas(saved), locations);
   assert.equal(
-    spitogatosSearch(draft, "Μαρούσι").href,
-    sale + "marousi/emvado_apo-90/dwmatia_apo-2",
+    spitogatosSearch({ transaction: "Ενοικίαση", area: saved }).href,
+    rent + "pollaples_perioxes-" + ids.join(","),
+  );
+});
+
+test("filters follow additions and removals in the current request draft", () => {
+  const draft = {
+    ...request,
+    area: "Μαρούσι · Κέντρο Βούλας · Γλυφάδα",
+    budget: "",
+  };
+  assert.equal(
+    spitogatosSearch(draft).href,
+    sale + "pollaples_perioxes-2111,106427,2208/emvado_apo-90/dwmatia_apo-2",
   );
   draft.area = "Γλυφάδα";
   draft.transaction = "Ενοικίαση";
   draft.budget = "1500";
   assert.equal(
-    spitogatosSearch(draft, "Μαρούσι").href,
+    spitogatosSearch(draft).href,
     rent + "glyfada/timi_eos-1500/emvado_apo-90/dwmatia_apo-2",
   );
 });

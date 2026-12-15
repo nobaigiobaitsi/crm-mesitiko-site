@@ -1,5 +1,6 @@
-import { legacyMunicipalityId } from "../../supabase/functions/_shared/municipalities.js";
-import { recordMunicipalityId } from "./municipality.ts";
+import { foldPlace, legacyMunicipalityId } from "../../supabase/functions/_shared/municipalities.js";
+import { recordMunicipalityId, recordMunicipalityName } from "./municipality.ts";
+import { findRequestArea, includesRequestArea, parseRequestAreas } from "./requestAreas.ts";
 
 export type Kind = "property" | "private_property" | "contact" | "request" | "appointment" | "task";
 export type Role = "owner" | "technical" | "agent";
@@ -110,8 +111,36 @@ export const normalizeText = (value: string) =>
 function numeric(value?: string) {
   return value?.trim() && Number.isFinite(Number(value)) ? Number(value) : null;
 }
+function areaMatcher(value = "") {
+  if (!value.trim()) return () => true;
+  const areas = parseRequestAreas(value);
+  if (!areas) {
+    // Keep pre-list requests searchable in the CRM until they are edited.
+    const requested = legacyMunicipalityId(value);
+    return (data: RecordData) => {
+      const municipality = requested && recordMunicipalityId(data);
+      return municipality
+        ? municipality === requested
+        : normalizeText(data.area || "").includes(normalizeText(value));
+    };
+  }
+  const ids = new Set(areas.map((area) => area.id));
+  const names = areas.map((area) => foldPlace(area.name));
+  return (data: RecordData) => {
+    // Prefer a specific location over the wider administrative municipality.
+    const local = findRequestArea(data.area || "");
+    if (local) return includesRequestArea(ids, local);
+    const municipality = recordMunicipalityName(data);
+    const town = findRequestArea(municipality);
+    if (town && includesRequestArea(ids, town)) return true;
+    if (!data.area || data.area === municipality) return false;
+    const text = foldPlace(data.area);
+    return names.some((name) => text.includes(name));
+  };
+}
+
 export function matches(request: Entry, properties: Entry[]) {
-  const requestedMunicipality = legacyMunicipalityId(request.data.area);
+  const matchesArea = areaMatcher(request.data.area);
   const budget = numeric(request.data.budget),
     minArea = numeric(request.data.minsqm),
     minBeds = numeric(request.data.minbeds);
@@ -119,18 +148,14 @@ export function matches(request: Entry, properties: Entry[]) {
     const price = numeric(property.data.price),
       area = numeric(property.data.sqm),
       beds = numeric(property.data.beds);
-    const municipality = requestedMunicipality ? recordMunicipalityId(property.data) : "";
     return (
       property.kind === "property" &&
       property.data.status === "Διαθέσιμο" &&
       property.data.transaction === request.data.transaction &&
-      (!request.data.area ||
-        (municipality
-          ? municipality === requestedMunicipality
-          : normalizeText(property.data.area || "").includes(normalizeText(request.data.area)))) &&
       (budget === null || (price !== null && price <= budget)) &&
       (minArea === null || (area !== null && area >= minArea)) &&
-      (minBeds === null || (beds !== null && beds >= minBeds))
+      (minBeds === null || (beds !== null && beds >= minBeds)) &&
+      matchesArea(property.data)
     );
   });
 }

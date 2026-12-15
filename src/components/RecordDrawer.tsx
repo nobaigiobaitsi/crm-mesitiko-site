@@ -31,7 +31,7 @@ import { Badge, ErrorNotice } from "./Common";
 import { SitePublication } from "./SitePublication";
 import { CreatePostLink } from "./CreatePostLink";
 import { SpitogatosSearch } from "./SpitogatosSearch";
-import { spitogatosAreas } from "../domain/spitogatos";
+import { RequestAreaSelect } from "./RequestAreaSelect";
 import { MunicipalitySelect } from "./MunicipalitySelect";
 import { recordMunicipalityName } from "../domain/municipality";
 import { municipalityById } from "../../supabase/functions/_shared/municipalities.js";
@@ -149,7 +149,9 @@ export function RecordDrawer({
       setError((error as Error).message);
     }
   }
-  const properties = data.entries.filter((item) => item.kind === "property");
+  const compatible = entry.kind === "request" && !editing
+    ? matches(entry, data.entries)
+    : [];
   const linked = data.entries.filter(
     (item) => item.data.contact === entry.id || item.data.property === entry.id,
   );
@@ -261,7 +263,16 @@ export function RecordDrawer({
                 <div className="form-grid">
                   {section.fields
                     .filter((field) => !needsReview || field.key !== "publication")
-                    .map((field) => (
+                    .map((field) => field.type === "requestAreas" ? (
+                      <RequestAreaSelect
+                        key={field.key}
+                        label={field.label}
+                        value={draft.area}
+                        original={entry.data.area}
+                        disabled={busy}
+                        onChange={(area) => setDraft({ ...draft, area })}
+                      />
+                    ) : (
                     <label
                       key={field.key}
                       className={
@@ -347,7 +358,6 @@ export function RecordDrawer({
                       ) : (
                         <input
                           type={field.type || "text"}
-                          list={entry.kind === "request" && field.key === "area" ? "request-areas" : undefined}
                           inputMode={field.key === "website" ? "url" : undefined}
                           min={field.type === "number" ? "0" : undefined}
                           step={field.type === "number" ? "0.01" : undefined}
@@ -401,14 +411,7 @@ export function RecordDrawer({
                 </div>
               </fieldset>
             ))}
-            {entry.kind === "request" && (
-              <>
-                <datalist id="request-areas">
-                  {spitogatosAreas.map((name) => <option key={name} value={name} />)}
-                </datalist>
-                <SpitogatosSearch data={draft} editing />
-              </>
-            )}
+            {entry.kind === "request" && <SpitogatosSearch data={draft} editing />}
             <div className="drawer-actions">
               <button
                 type="button"
@@ -571,14 +574,14 @@ export function RecordDrawer({
                 <h3>
                   Συμβατά ακίνητα
                   <span className="count">
-                    {matches(entry, properties).length}
+                    {compatible.length}
                   </span>
                 </h3>
                 <p className="field-hint">
-                  Ταύτιση περιοχής, συναλλαγής, budget, εμβαδού και
-                  υπνοδωματίων.
+                  Ακίνητα σε οποιαδήποτε από τις επιλεγμένες περιοχές που
+                  πληρούν και τα υπόλοιπα κριτήρια της ζήτησης.
                 </p>
-                {matches(entry, properties).map((item) => (
+                {compatible.map((item) => (
                   <button
                     className="linked-row"
                     key={item.id}
@@ -594,7 +597,7 @@ export function RecordDrawer({
                     <ArrowUpRight size={16} />
                   </button>
                 ))}
-                {!matches(entry, properties).length && (
+                {!compatible.length && (
                   <p className="muted">
                     Δεν βρέθηκε συμβατό διαθέσιμο ακίνητο.
                   </p>

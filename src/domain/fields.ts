@@ -197,12 +197,12 @@ export const fields: Record<Kind, Field[]> = {
   request: [
     { key: "title", label: "Τίτλος ζήτησης", required: true },
     { key: "contact", label: "Πελάτης", type: "contact", required: true },
-    { key: "area", label: "Περιοχή" },
     {
       key: "transaction",
       label: "Συναλλαγή",
       options: ["Πώληση", "Ενοικίαση"],
     },
+    { key: "area", label: "Περιοχές ζήτησης", type: "requestAreas", required: true },
     {
       key: "budget",
       label: "Μέγιστο budget (€) (προαιρετικό)",

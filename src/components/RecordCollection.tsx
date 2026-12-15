@@ -210,11 +210,10 @@ export function RecordCollection({
                 </>
               ) : kind === "request" ? (
                 <>
-                  <p>
+                  <p className="request-location">
                     <MapPin size={14} />
-                    {entry.data.area || "Όλες οι περιοχές"}
-                    <span>·</span>
-                    {entry.data.transaction}
+                    <span>{entry.data.area || "Όλες οι περιοχές"}</span>
+                    <span>· {entry.data.transaction}</span>
                   </p>
                   <div className="budget">
                     {entry.data.budget?.trim() ? (
@@ -233,7 +232,7 @@ export function RecordCollection({
                     <span>·</span>
                     {recordTitle(data.entries, entry.data.contact)}
                   </div>
-                  <SpitogatosSearch key={entry.data.area} data={entry.data} />
+                  <SpitogatosSearch data={entry.data} />
                 </>
               ) : (
                 <>

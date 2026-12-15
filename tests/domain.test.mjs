@@ -70,6 +70,88 @@ test("matching applies availability, accent-insensitive area, budget, size and b
     );
 });
 
+test("a request needs at least one recognised area to be saved", () => {
+  const entry = createEntry("request", owner);
+  Object.assign(entry.data, { title: "Request", contact: "contact" });
+  for (const area of [undefined, "", " ", "Βούλα · Άγνωστη", "Αλλού"]) {
+    entry.data.area = area;
+    assert.throws(() => validateEntry(entry, []), /περιοχή από τη λίστα/);
+  }
+  for (const area of ["Βούλα", "Γλυφάδα · Κηφισιά", "Βούλα, Βουλιαγμένη"]) {
+    entry.data.area = area;
+    assert.doesNotThrow(() => validateEntry(entry, []));
+  }
+});
+
+test("match any selected area once, including neighbourhoods, and keep the other constraints", () => {
+  const request = createEntry("request", owner);
+  const area = "Βούλα · Γλυφάδα · Κηφισιά · Άνω Γλυφάδα";
+  Object.assign(request.data, { area, budget: "400000", minsqm: "100", minbeds: "2" });
+  const expected = [
+    property({ area: "Πανόραμα Βούλας" }),
+    property({ area: "Γλυφάδα" }),
+    property({ area: "", municipalityId: "kifisia" }),
+    property({ area: "Άνω Γλυφάδα", municipalityId: "glyfada" }),
+  ];
+  const others = [
+    property({ area: "Βάρκιζα", municipalityId: "vari-voula-vouliagmeni" }),
+    property({ area: "Κηφισιά", price: "400001" }),
+    property({ area: "Βούλα", sqm: "99" }),
+    property({ area: "Βούλα", beds: "1" }),
+    property({ area: "Κηφισιά", status: "Πουλήθηκε" }),
+    property({ area: "Βούλα", transaction: "Ενοικίαση" }),
+    property({ area: "Χαλάνδρι" }),
+  ];
+  assert.deepEqual(matches(request, [...expected, ...others]), expected);
+  request.data.area = "Άνω Γλυφάδα";
+  assert.deepEqual(matches(request, expected), [expected[3]]);
+  request.data.area = "Βούλα, Γλυφάδα";
+  assert.deepEqual(matches(request, expected), [expected[0], expected[1], expected[3]]);
+  request.data.area = "";
+  assert.deepEqual(matches(request, expected), expected);
+  request.data.area = "Παλιά περιοχή";
+  const old = property({ area: "Παλιά περιοχή Κέντρο" });
+  assert.deepEqual(matches(request, [old, ...expected]), [old]);
+});
+
+test("requests accept an optional budget and apply the remaining matching criteria", () => {
+  const request = {
+    ...createEntry("request", owner),
+    data: {
+      title: "Request without a budget limit",
+      contact: "customer-id",
+      transaction: "Πώληση",
+      status: "Ενεργή",
+      area: "γλυφαδα",
+      minsqm: "112",
+      minbeds: "3",
+    },
+  };
+  const expensive = property({ price: "9000000" });
+  const noPrice = property({ price: "" });
+  const unsuitable = [
+    property({ area: "Πειραιάς" }),
+    property({ status: "Πουλήθηκε" }),
+    property({ transaction: "Ενοικίαση" }),
+    property({ sqm: "111" }),
+    property({ beds: "2" }),
+  ];
+  for (const budget of [undefined, "", " "]) {
+    if (budget === undefined) delete request.data.budget;
+    else request.data.budget = budget;
+    assert.doesNotThrow(() => validateEntry(request, []));
+    assert.deepEqual(matches(request, [expensive, noPrice, ...unsuitable]), [expensive, noPrice]);
+  }
+  request.data.budget = "0";
+  const free = property({ price: "0" });
+  assert.doesNotThrow(() => validateEntry(request, []));
+  assert.deepEqual(matches(request, [expensive, noPrice, free]), [free]);
+  for (const budget of ["-1", "abc", "100.001"]) {
+    request.data.budget = budget;
+    assert.throws(() => validateEntry(request, []), /Μη έγκυρη τιμή/);
+  }
+});
+
 test("new records contain only blank form values and assign the signed-in member", () => {
   const p = createEntry("property", tech);
   assert.equal(p.data.title, "");

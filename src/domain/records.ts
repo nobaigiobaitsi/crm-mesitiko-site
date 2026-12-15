@@ -1,4 +1,5 @@
 import { recordMunicipalityId } from "./municipality.ts";
+import { parseRequestAreas } from "./requestAreas.ts";
 import { fields } from "./fields.ts";
 import {
   today,
@@ -47,6 +48,8 @@ export function validateEntry(entry: Entry, records: Entry[]) {
     const value = field.type === "municipality"
       ? recordMunicipalityId(entry.data)
       : entry.data[field.key]?.trim() || "";
+    if (field.type === "requestAreas" && !parseRequestAreas(value)?.length)
+      throw new Error("Επιλέξτε τουλάχιστον μία περιοχή από τη λίστα.");
     if (field.required && !value)
       throw new Error(`Συμπληρώστε: ${field.label}.`);
     if (field.key === "website" && value && !contactWebsiteHref(value))

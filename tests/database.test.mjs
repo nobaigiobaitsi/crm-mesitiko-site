@@ -343,6 +343,46 @@ test("migrations enforce roles, assignment, validation, audit and private photos
         [kind, values, agent]);
       assert.equal(result.rows.length, 1);
     }
+    // Upgrade an existing request without changing its finite budget.
+    await db.exec("reset role");
+    const optionalBudgetSql = await readFile(new URL("../supabase/008_optional_request_budget.sql", import.meta.url), "utf8");
+    await db.exec(optionalBudgetSql);
+    await db.exec(optionalBudgetSql);
+    await as(agent);
+    assert.equal((await db.query("select data->>'budget' as budget from public.crm_records where kind='request'")).rows[0].budget, "500000");
+    const insertRequest = (values) => db.query(
+      "insert into public.crm_records(kind,data,assigned_to) values('request',$1,$2) returning id,data",
+      [values, agent],
+    );
+    const unlimited = { title: "Unlimited search", contact: myContact, transaction: "Πώληση", status: "Ενεργή" };
+    const savedRequest = (await insertRequest(unlimited)).rows[0];
+    assert.equal(Object.hasOwn(savedRequest.data, "budget"), false);
+    const area = "Κηφισιά · Γλυφάδα · Βάρη - Βάρκιζα";
+    const multiArea = (await insertRequest({ ...unlimited, area })).rows[0];
+    assert.equal(multiArea.data.area, area);
+    for (const budget of ["", "0", "120000.50"]) {
+      const saved = (await insertRequest({ ...unlimited, budget })).rows[0];
+      assert.equal(saved.data.budget, budget);
+    }
+    const updateBudget = (budget) => db.query(
+      "update public.crm_records set data=data || $2::jsonb where id=$1 returning data",
+      [savedRequest.id, { budget }],
+    );
+    assert.equal((await updateBudget("250000")).rows[0].data.budget, "250000");
+    assert.equal((await updateBudget("")).rows[0].data.budget, "");
+    const withoutBudget = await db.query(
+      "update public.crm_records set data=data - 'budget' where id=$1 returning data", [savedRequest.id],
+    );
+    assert.equal(Object.hasOwn(withoutBudget.rows[0].data, "budget"), false);
+    for (const budget of ["-1", "abc", "100.001"]) {
+      await assert.rejects(insertRequest({ ...unlimited, budget }), /Μη έγκυρος αριθμός: budget/);
+      await assert.rejects(updateBudget(budget), /Μη έγκυρος αριθμός: budget/);
+    }
+    for (const field of ["contact", "transaction", "status"]) {
+      const incomplete = { ...unlimited };
+      delete incomplete[field];
+      await assert.rejects(insertRequest(incomplete), /Λείπει υποχρεωτικό πεδίο/);
+    }
     await assert.rejects(publish(agent, null, "agent"));
     await as(owner);
     await assert.rejects(editProperty({ publication: "Εγκεκριμένο" }), /έγκριση/);
