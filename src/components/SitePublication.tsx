@@ -9,7 +9,11 @@ type Status = {
   dispatch_error?: string;
   listings?: { property_id: string; revision: string }[];
 };
-export function SitePublication({ entry, blocked }: { entry: Entry; blocked: boolean }) {
+export function SitePublication({ entry, blocked, onCheck }: {
+  entry: Entry;
+  blocked: boolean;
+  onCheck: () => void;
+}) {
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -99,7 +103,10 @@ export function SitePublication({ entry, blocked }: { entry: Entry; blocked: boo
           className="text-btn"
           type="button"
           disabled={blocked || busy}
-          onClick={() => void action("status")}
+          onClick={() => {
+            onCheck();
+            void action("status");
+          }}
         >
           Έλεγχος κατάστασης
         </button>

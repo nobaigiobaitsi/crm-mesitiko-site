@@ -31,6 +31,7 @@ import {
   type Workspace,
 } from "../domain/model";
 import { Brand } from "./Common";
+import { socialStudioUrl } from "../domain/socialStudio";
 
 const navigation = [
   { id: "dashboard", label: "Επισκόπηση", icon: LayoutDashboard },
@@ -191,7 +192,7 @@ export function Layout({
           </a>
 
           <a
-            href="https://leaf-social-studio.sangelopoulos-dev-leafproperties.workers.dev/"
+              href={socialStudioUrl}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Social Studio — ανοίγει σε νέα καρτέλα"

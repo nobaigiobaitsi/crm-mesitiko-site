@@ -29,6 +29,7 @@ import { contactWebsiteHref, validateEntry } from "../domain/records";
 import type { PhotoRepository } from "../services/photos";
 import { Badge, ErrorNotice } from "./Common";
 import { SitePublication } from "./SitePublication";
+import { CreatePostLink } from "./CreatePostLink";
 import { MunicipalitySelect } from "./MunicipalitySelect";
 import { recordMunicipalityName } from "../domain/municipality";
 import { municipalityById } from "../../supabase/functions/_shared/municipalities.js";
@@ -59,6 +60,7 @@ export function RecordDrawer({
   onRemove: (entry: Entry) => Promise<void>;
 }) {
   const [galleryBusy, setGalleryBusy] = useState(false);
+  const [linkCheck, setLinkCheck] = useState(0);
   const reviewer = canApproveListings(data.me);
   const needsReview = entry.kind === "property" && !reviewer;
   const readOnlyListing = entry.kind === "property" && !canEdit(data.me, entry);
@@ -434,10 +436,13 @@ export function RecordDrawer({
           </form>
         ) : (
           <>
-            <div className="detail-status">
+            <div className="detail-status" style={{ alignItems: "center" }}>
               <Badge value={entry.data.status || entry.data.type} />
               {entry.kind === "property" && (
                 <Badge value={entry.data.publication} />
+              )}
+              {entry.kind === "property" && !isNew && (
+                <CreatePostLink key={entry.id + ":" + linkCheck} propertyId={entry.id} />
               )}
             </div>
             {entry.kind === "property" && (
@@ -551,7 +556,11 @@ export function RecordDrawer({
                     </button>
                   </section>
                 )}
-                <SitePublication entry={entry} blocked={busy || galleryBusy} />
+                <SitePublication
+                  entry={entry}
+                  blocked={busy || galleryBusy}
+                  onCheck={() => setLinkCheck((value) => value + 1)}
+                />
               </>
             )}
             {canSaveDraft && writable && (
