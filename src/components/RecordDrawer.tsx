@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { changeLocation, publicDraft, savePublicDraft } from "../domain/website";
+import { publicDraft, savePublicDraft } from "../domain/website";
 import { fields, privatePropertySections, propertySections } from "../domain/fields";
 import {
   canApproveListings,
@@ -30,11 +30,12 @@ import type { PhotoRepository } from "../services/photos";
 import { Badge, ErrorNotice } from "./Common";
 import { SitePublication } from "./SitePublication";
 import { CreatePostLink } from "./CreatePostLink";
+import { SpitogatosSearch } from "./SpitogatosSearch";
+import { spitogatosAreas } from "../domain/spitogatos";
 import { MunicipalitySelect } from "./MunicipalitySelect";
 import { recordMunicipalityName } from "../domain/municipality";
 import { municipalityById } from "../../supabase/functions/_shared/municipalities.js";
 import { PropertyGallery } from "./PropertyGallery";
-import { MapEditor, MapPreview } from "./MapEditor";
 
 export function RecordDrawer({
   entry,
@@ -79,15 +80,6 @@ export function RecordDrawer({
     [confirm, setConfirm] = useState(false);
   const manager = canManage(data.me),
     writable = canEdit(data.me, entry);
-  const mapPending = entry.kind === "property" && draft.site_map_lookup === "pending";
-  const changeMap = useCallback((patch: Record<string,string>, lookup?: { address: string; municipalityId: string }) => {
-    setDraft(current => {
-      if (lookup && (current.site_map_lookup !== "pending" ||
-          current.site_map_mode !== "auto" || current.address !== lookup.address ||
-          current.municipalityId !== lookup.municipalityId)) return current;
-      return { ...current, ...patch };
-    });
-  }, []);
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -221,7 +213,7 @@ export function RecordDrawer({
                 key="save-property"
                 type="submit"
                 form="record-editor"
-                disabled={busy || mapPending}
+                disabled={busy}
               >
                 <Check size={16} /> {busy ? "Αποθήκευση…" : saveLabel}
               </button>
@@ -291,11 +283,12 @@ export function RecordDrawer({
                           value={draft.municipalityId}
                           required
                           disabled={busy}
-                          onChange={(id: string) => setDraft(current => changeLocation(current, {
+                          onChange={(id: string) => setDraft({
+                            ...draft,
                             municipalityId: id,
-                            area: current.area === municipalityById(current.municipalityId)?.el
-                              ? municipalityById(id)?.el || "" : current.area,
-                          }))}
+                            area: draft.area === municipalityById(draft.municipalityId)?.el
+                              ? municipalityById(id)?.el || "" : draft.area,
+                          })}
                         />
                       ) : field.options ? (
                         <select
@@ -354,30 +347,24 @@ export function RecordDrawer({
                       ) : (
                         <input
                           type={field.type || "text"}
+                          list={entry.kind === "request" && field.key === "area" ? "request-areas" : undefined}
                           inputMode={field.key === "website" ? "url" : undefined}
                           min={field.type === "number" ? "0" : undefined}
                           step={field.type === "number" ? "0.01" : undefined}
                           maxLength={500}
                           required={field.required}
                           value={draft[field.key] || ""}
-                          onChange={(event) => {
-                            const patch = { [field.key]: event.target.value };
-                            setDraft(current => field.key === "address" && entry.kind === "property"
-                              ? changeLocation(current,patch)
-                              : { ...current, ...patch });
-                          }}
+                          onChange={(event) =>
+                            setDraft({
+                              ...draft,
+                              [field.key]: event.target.value,
+                            })
+                          }
                         />
                       )}
                       {field.help && <small>{field.help}</small>}
                     </label>
                   ))}
-                  {entry.kind === "property" && section.id === "location" && (
-                    <MapEditor
-                      key={draft.municipalityId}
-                      draft={draft}
-                      change={changeMap}
-                    />
-                  )}
                   {section.id === "management" && (
                     <>
                       <label className={isProperty ? undefined : "wide"}>
@@ -414,6 +401,14 @@ export function RecordDrawer({
                 </div>
               </fieldset>
             ))}
+            {entry.kind === "request" && (
+              <>
+                <datalist id="request-areas">
+                  {spitogatosAreas.map((name) => <option key={name} value={name} />)}
+                </datalist>
+                <SpitogatosSearch data={draft} editing />
+              </>
+            )}
             <div className="drawer-actions">
               <button
                 type="button"
@@ -424,11 +419,11 @@ export function RecordDrawer({
                 Ακύρωση
               </button>
               {canSaveDraft && (
-                <button className="secondary" disabled={busy || mapPending} type="submit" value="draft">
+                <button className="secondary" disabled={busy} type="submit" value="draft">
                   Αποθήκευση προχείρου
                 </button>
               )}
-              <button className="primary" disabled={busy || mapPending} type="submit">
+              <button className="primary" disabled={busy} type="submit">
                 <Check size={16} />
                 {busy ? "Αποθήκευση…" : saveLabel}
               </button>
@@ -512,7 +507,7 @@ export function RecordDrawer({
                 <dd>{personName(data.members, entry.assigned_to)}</dd>
               </div>
             </dl>
-            {entry.kind === "property" && <MapPreview details={details} />}
+            {entry.kind === "request" && <SpitogatosSearch data={entry.data} />}
             {!readOnlyListing && <div className="notes-block">
               <h3>
                 <NotebookPen size={16} />

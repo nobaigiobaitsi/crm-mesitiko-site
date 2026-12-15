@@ -25,6 +25,7 @@ import { Badge, Empty, Person } from "./Common";
 import { MunicipalitySelect } from "./MunicipalitySelect";
 import { recordMunicipalityId, recordMunicipalityName } from "../domain/municipality";
 import { PropertyTable } from "./PropertyTable";
+import { SpitogatosSearch } from "./SpitogatosSearch";
 import { TaskList } from "./TaskList";
 
 export function RecordCollection({
@@ -175,11 +176,7 @@ export function RecordCollection({
       ) : (
         <div className="cards-grid">
           {entries.map((entry) => (
-            <button
-              className="record-card"
-              key={entry.id}
-              onClick={() => onOpen(entry)}
-            >
+            <article className="record-card" key={entry.id}>
               <div className="record-top">
                 <span className="record-icon">
                   {kind === "contact" ? (
@@ -193,7 +190,11 @@ export function RecordCollection({
                 <Badge value={entry.data.status || entry.data.type} />
                 <ChevronRight size={17} />
               </div>
-              <h3>{entry.data.title}</h3>
+              <h3>
+                <button type="button" className="record-open" onClick={() => onOpen(entry)}>
+                  {entry.data.title}
+                </button>
+              </h3>
               {kind === "contact" ? (
                 <>
                   <p>{entry.data.email || "Χωρίς email"}</p>
@@ -221,7 +222,10 @@ export function RecordCollection({
                     ) : (
                       <strong>Χωρίς όριο budget</strong>
                     )}
-                    <small>από {entry.data.minsqm || "0"} τ.μ.</small>
+                    <small>
+                      από {entry.data.minsqm || "0"} τ.μ.
+                      {Number(entry.data.minbeds) > 0 && ` · από ${entry.data.minbeds} Υ/Δ`}
+                    </small>
                   </div>
                   <div className="card-detail">
                     <Link2 size={14} />
@@ -229,6 +233,7 @@ export function RecordCollection({
                     <span>·</span>
                     {recordTitle(data.entries, entry.data.contact)}
                   </div>
+                  <SpitogatosSearch key={entry.data.area} data={entry.data} />
                 </>
               ) : (
                 <>
@@ -247,7 +252,7 @@ export function RecordCollection({
               <div className="card-person">
                 <Person members={data.members} id={entry.assigned_to} />
               </div>
-            </button>
+            </article>
           ))}
           {!entries.length && (
             <div className="panel full-width">

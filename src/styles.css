@@ -978,6 +978,9 @@ td > small {
   gap: 20px;
 }
 .record-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   text-align: left;
   background: #fff;
   border: 1px solid var(--line);
@@ -992,6 +995,50 @@ td > small {
 .record-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 5px 20px #193c310a;
+}
+.record-open {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* Keep the whole card clickable, with independent controls above it. */
+.record-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.spitogatos-search {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+}
+.record-card .spitogatos-search {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.spitogatos-search .primary {
+  white-space: normal;
+  text-align: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  gap: 7px;
+  font-size: 12px;
+}
+.spitogatos-search select {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #dce3d8;
+  border-radius: 6px;
+  padding: 0 8px;
+  background: #fff;
+  color: var(--green);
+  font-size: 12px;
+}
+.spitogatos-search small {
+  color: #53695e;
+  font-size: 11px;
+  line-height: 1.5;
 }
 .record-top {
   display: flex;
@@ -2425,6 +2472,7 @@ body:has(.drawer-modal[open]) {
   .drawer-fields :is(input, select, textarea),
   .property-workspace .drawer-fields :is(input, select, textarea),
   .collection-toolbar :is(input, select),
+  .spitogatos-search select,
   .settings-form input,
   .property-section-jump {
     font-size: 16px;
