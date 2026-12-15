@@ -5,6 +5,7 @@ import {
   CheckCheck,
   ChevronRight,
   History,
+  Images,
   LayoutDashboard,
   Leaf,
   LogOut,
@@ -187,6 +188,17 @@ export function Layout({
           >
             <Mail size={19} aria-hidden="true" />
               Partner Mailer
+          </a>
+
+          <a
+            href="https://leaf-social-studio.sangelopoulos-dev-leafproperties.workers.dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Social Studio — ανοίγει σε νέα καρτέλα"
+            onClick={() => setMobile(false)}
+          >
+            <Images size={19} aria-hidden="true" />
+            Social Studio
           </a>
         </nav>
         <div className="nav-caption manage-caption">ΔΙΑΧΕΙΡΙΣΗ</div>
